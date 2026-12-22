@@ -181,7 +181,6 @@ function sheetId(value) {
 
 const config = await readConfig();
 const publicSheetId = sheetId(config?.publicSheetId);
-const sheetsApiKey = typeof config?.sheetsApiKey === "string" ? config.sheetsApiKey.trim() : "";
 const authorUrl = config?.authorUrl;
 
 const $ = id => document.getElementById(id);
@@ -390,37 +389,82 @@ function validSnapshot(value) {
 
 let latest = null;
 let pending = false;
-async function sheetsError(response) {
-  const detail = await response.json().catch(() => ({}));
-  const reason = detail?.error?.details?.find?.(item => /^[A-Z_]{3,64}$/.test(item?.reason ?? ""))?.reason;
-  const explanation = {
-    API_KEY_HTTP_REFERRER_BLOCKED: "这个 GitHub Pages 域名未加入 API key 的 Websites 限制。",
-    API_KEY_SERVICE_BLOCKED: "API key 的限制中未包含 Google Sheets API。",
-    API_KEY_INVALID: "Google 不接受 config.js 里的 API key。",
-    SERVICE_DISABLED: "API key 所在的 Google Cloud 项目尚未启用 Google Sheets API。",
-  };
-  const hint = reason && explanation[reason] ||
-    (response.status === 403 ? "请确认公开汇总表已共享为 Anyone with the link · Viewer。" :
-      response.status === 404 ? "请核对公开汇总表 ID 和它的共享状态。" : "");
-  return `已读取配置，但 Google Sheets 返回 ${response.status}${reason ? `（${reason}）` : ""}。${hint}`;
+let queryLibrary;
+function loadQueryLibrary() {
+  if (window.google?.visualization?.Query) return Promise.resolve(window.google.visualization.Query);
+  if (queryLibrary) return queryLibrary;
+  let script;
+  queryLibrary = new Promise((resolve, reject) => {
+    const error = "已读取配置，但浏览器无法加载 Google 的公开表格读取组件。";
+    const timeout = setTimeout(() => reject(Error(error)), 15000);
+    script = document.createElement("script");
+    script.src = "https://www.gstatic.com/charts/loader.js";
+    script.async = true;
+    script.onload = () => {
+      Promise.resolve().then(() => window.google.charts.load("current", { packages: ["table"] }))
+        .then(() => {
+          clearTimeout(timeout);
+          const Query = window.google?.visualization?.Query;
+          if (Query) resolve(Query);
+          else reject(Error(error));
+        }, () => {
+          clearTimeout(timeout);
+          reject(Error(error));
+        });
+    };
+    script.onerror = () => {
+      clearTimeout(timeout);
+      reject(Error(error));
+    };
+    document.head.append(script);
+  }).catch(error => {
+    script?.remove();
+    queryLibrary = undefined;
+    throw error;
+  });
+  return queryLibrary;
+}
+
+async function readPublicSheet(id) {
+  const Query = await loadQueryLibrary();
+  const url = new URL(`https://docs.google.com/spreadsheets/d/${id}/gviz/tq`);
+  url.searchParams.set("sheet", "Summary");
+  url.searchParams.set("range", "A:A");
+  url.searchParams.set("headers", "0");
+  return new Promise((resolve, reject) => {
+    const query = new Query(url.href, { sendMethod: "scriptInjection" });
+    query.setQuery("select A where A is not null");
+    query.setTimeout(12);
+    query.send(response => {
+      try {
+        if (response.isError()) {
+          const message = response.getReasons?.().includes("timeout")
+            ? "已读取配置，但公开汇总表响应超时。"
+            : "已读取配置，但无法查看公开汇总表。请检查该表的共享权限。";
+          throw Error(message);
+        }
+        const data = response.getDataTable();
+        const rows = [];
+        for (let row = 0; row < data.getNumberOfRows(); row++) rows.push([data.getValue(row, 0)]);
+        resolve(rows);
+      } catch (error) {
+        reject(error);
+      }
+    });
+  });
 }
 
 async function refresh() {
-  if (!config || !publicSheetId || !sheetsApiKey) {
+  if (!config || !publicSheetId) {
     $("live-status").textContent = !config ? "读取 config.js 失败。请检查它是否与主页放在同一目录。" :
-      !publicSheetId ? "已读到 config.js，但 publicSheetId 缺失或格式不对。" :
-      "已读到 config.js，但 sheetsApiKey 缺失。";
-    $("daily-status").textContent = $("live-status").textContent;
+      "已读到 config.js，但 publicSheetId 缺失或格式不对。";
+    if (!latest) $("daily-status").textContent = $("live-status").textContent;
     return;
   }
   if (pending) return;
   pending = true;
   try {
-    const url = new URL(`https://sheets.googleapis.com/v4/spreadsheets/${publicSheetId}/values/Summary%21A:A`);
-    url.searchParams.set("key", sheetsApiKey);
-    const response = await fetch(url, { cache: "no-store" });
-    if (!response.ok) throw Error(await sheetsError(response));
-    const { values } = await response.json();
+    const values = await readPublicSheet(publicSheetId);
     if (!values?.[0]?.[0]) {
       $("live-status").textContent = "暂未发布第一份汇总。";
       dailyData = [];

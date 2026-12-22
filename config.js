@@ -1,6 +1,5 @@
-// Copy the ID of the separate public summary sheet from the Apps Script initialize log.
+// Public, read-only summary spreadsheet. The private records sheet is separate.
 export const publicSheetId = "1uf7IKFmaIBPoun19QbjtJkHxYL75EqJ7sFi7b7lbz2k";
-// Restrict this browser key to the Google Sheets API and your GitHub Pages origin.
-export const sheetsApiKey = "AIzaSyAdmASfNhm-ovQ1jmRo4DLtQSZseO2UQMk";
-// Optional: Google-displayed /exec URL for the web app deployed to "Only myself".
-export const authorUrl = "";
+
+// Private author shortcut; Apps Script enforces who may open it.
+export const authorUrl = "https://script.google.com/macros/s/AKfycbxgZbp16ZS3yBWCMiD6qmELpZFaWgw-mSPE1XpxwoWUzz-1pHZRCMfg6FlCQkHuOcy8PQ/exec";
