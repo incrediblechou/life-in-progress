@@ -7,7 +7,6 @@
   <meta name="theme-color" content="#10201d">
   <title>成长进行时 · Life in Progress</title>
 <link rel="stylesheet" href="./style.css">
-  <script type="module" src="./app.js"></script>
 </head>
 <body>
   <header class="game-header wrap">
@@ -54,5 +53,182 @@
     </section>
   </main>
   <footer class="wrap footer"><span>Life in Progress</span><span>所有日期和时间均为加州时间</span></footer>
+<script type="module">
+// Load the current config instead of reusing an older cached module from a previous deployment.
+async function readConfig() {
+  const url = new URL("./config.js", document.baseURI);
+  url.searchParams.set("live", String(Date.now()));
+  try {
+    return await import(url.href);
+  } catch {
+    return null;
+  }
+}
+
+function sheetId(value) {
+  const text = typeof value === "string" ? value.trim() : "";
+  if (/^[\w-]+$/.test(text)) return text;
+  try {
+    const url = new URL(text);
+    if (url.origin !== "https://docs.google.com") return "";
+    return url.pathname.match(/^\/spreadsheets\/d\/([\w-]+)(?:\/|$)/)?.[1] ?? "";
+  } catch {
+    return "";
+  }
+}
+
+const config = await readConfig();
+const publicSheetId = sheetId(config?.publicSheetId);
+const sheetsApiKey = typeof config?.sheetsApiKey === "string" ? config.sheetsApiKey.trim() : "";
+const authorUrl = config?.authorUrl;
+
+const $ = id => document.getElementById(id);
+const categories = {
+  recreation: ["娱乐休闲", "#bca86c"], academia: ["学术与工作", "#82ad83"],
+  health: ["健康与运动", "#7faeb3"], side_quests: ["兴趣与探索", "#ab9fc0"],
+  daily_life: ["日常生活", "#ca9280"],
+};
+const thresholds = [0, 5, 15, 35, 70];
+const realms = ["炼气", "筑基", "结丹", "元婴", "化神", "炼虚", "合体", "大乘", "飞升"];
+const pacific = new Intl.DateTimeFormat("zh-CN", {
+  timeZone: "America/Los_Angeles", year: "numeric", month: "2-digit", day: "2-digit",
+  hour: "2-digit", minute: "2-digit", second: "2-digit", hourCycle: "h23", timeZoneName: "short",
+});
+
+function element(tag, text, className) {
+  const node = document.createElement(tag);
+  if (text !== undefined) node.textContent = text;
+  if (className) node.className = className;
+  return node;
+}
+
+for (const name of realms) $("cultivation-path").append(element("li", name));
+for (const name of ["cultivation", "progress"]) {
+  $("nav-" + name).addEventListener("click", () => {
+    for (const target of ["cultivation", "progress"]) {
+      $(target).hidden = name !== target;
+      $("nav-" + target).setAttribute("aria-pressed", String(name === target));
+    }
+  });
+}
+
+try {
+  const url = new URL(authorUrl);
+  if (url.origin === "https://script.google.com" && url.pathname.endsWith("/exec")) {
+    $("author-link").href = url.href;
+    $("author-link").hidden = false;
+  }
+} catch {
+  // The public dashboard can run without an author shortcut.
+}
+
+function render(snapshot) {
+  const { realm } = snapshot;
+  $("realm-location").textContent = realm.location;
+  $("cultivation-rank").textContent = realm.name;
+  $("sigil-symbol").textContent = realm.symbol;
+  $("cultivation-points").textContent = `修为 ${realm.xp} XP`;
+  $("cultivation-next").textContent = realm.xp >= realm.target ? realm.next + "已至" : `距${realm.next}还需 ${realm.target - realm.xp} XP`;
+  const maximum = realm.target - realm.start;
+  const value = Math.min(realm.xp, realm.target) - realm.start;
+  $("cultivation-progress").setAttribute("aria-valuemax", String(maximum));
+  $("cultivation-progress").setAttribute("aria-valuenow", String(value));
+  $("cultivation-fill").style.width = value / maximum * 100 + "%";
+  for (const node of $("cultivation-path").children) {
+    if (node.textContent === (realm.location === "仙界" ? "飞升" : realm.name)) node.setAttribute("aria-current", "step");
+    else node.removeAttribute("aria-current");
+  }
+  $("public-total").textContent = `总修为 ${realm.xp} XP`;
+  $("public-stats").replaceChildren(...Object.entries(categories).map(([key, [label, color]]) => {
+    const { xp, minutes } = snapshot.categories[key];
+    const index = thresholds.findLastIndex(limit => xp >= limit);
+    const limit = thresholds[index + 1];
+    const progress = element("progress");
+    progress.setAttribute("aria-label", label + "等级进度");
+    progress.max = limit ? limit - thresholds[index] : 1;
+    progress.value = limit ? xp - thresholds[index] : 1;
+    const card = element("article", undefined, "stat");
+    card.style.setProperty("--accent", color);
+    card.append(element("span", label, "label"), element("strong", `Lv. ${index + 1}`),
+      progress, element("small", `${xp} XP${minutes ? ` · ${minutes} 分钟` : ""}`));
+    return card;
+  }));
+  $("live-status").textContent = `更新于 ${pacific.format(new Date(snapshot.updatedAt))}（加州时间）`;
+}
+
+function validSnapshot(value) {
+  return value?.version === 1 && Number.isSafeInteger(value.revision) &&
+    Number.isFinite(Date.parse(value.updatedAt)) &&
+    ["name", "symbol", "location", "next"].every(key => typeof value.realm?.[key] === "string") &&
+    ["xp", "start", "target"].every(key => Number.isFinite(value.realm[key]) && value.realm[key] >= 0) &&
+    value.realm.target > value.realm.start && value.realm.xp >= value.realm.start &&
+    Object.keys(categories).every(key => ["xp", "minutes"].every(name =>
+      Number.isFinite(value.categories?.[key]?.[name]) && value.categories[key][name] >= 0));
+}
+
+let latest = null;
+let pending = false;
+async function sheetsError(response) {
+  const detail = await response.json().catch(() => ({}));
+  const reason = detail?.error?.details?.find?.(item => /^[A-Z_]{3,64}$/.test(item?.reason ?? ""))?.reason;
+  const explanation = {
+    API_KEY_HTTP_REFERRER_BLOCKED: "这个 GitHub Pages 域名未加入 API key 的 Websites 限制。",
+    API_KEY_SERVICE_BLOCKED: "API key 的限制中未包含 Google Sheets API。",
+    API_KEY_INVALID: "Google 不接受 config.js 里的 API key。",
+    SERVICE_DISABLED: "API key 所在的 Google Cloud 项目尚未启用 Google Sheets API。",
+  };
+  const hint = reason && explanation[reason] ||
+    (response.status === 403 ? "请确认公开汇总表已共享为 Anyone with the link · Viewer。" :
+      response.status === 404 ? "请核对公开汇总表 ID 和它的共享状态。" : "");
+  return `已读取配置，但 Google Sheets 返回 ${response.status}${reason ? `（${reason}）` : ""}。${hint}`;
+}
+
+async function refresh() {
+  if (!config || !publicSheetId || !sheetsApiKey) {
+    $("live-status").textContent = !config ? "读取 config.js 失败。请检查它是否与主页放在同一目录。" :
+      !publicSheetId ? "已读到 config.js，但 publicSheetId 缺失或格式不对。" :
+      "已读到 config.js，但 sheetsApiKey 缺失。";
+    return;
+  }
+  if (pending) return;
+  pending = true;
+  try {
+    const url = new URL(`https://sheets.googleapis.com/v4/spreadsheets/${publicSheetId}/values/Summary%21A1`);
+    url.searchParams.set("key", sheetsApiKey);
+    const response = await fetch(url, { cache: "no-store" });
+    if (!response.ok) throw Error(await sheetsError(response));
+    const { values } = await response.json();
+    if (!values?.[0]?.[0]) {
+      $("live-status").textContent = "暂未发布第一份汇总。";
+      return;
+    }
+    let snapshot;
+    try {
+      snapshot = JSON.parse(values[0][0]);
+    } catch {
+      throw Error("已读到汇总表，但 Summary!A1 中的内容不是有效的汇总。");
+    }
+    if (!validSnapshot(snapshot)) throw Error("已读到汇总表，但汇总格式不正确。");
+    latest = snapshot;
+    render(snapshot);
+  } catch (error) {
+    const message = typeof error?.message === "string" && error.message.startsWith("已读")
+      ? error.message : "已读取配置，但当前网络未能连接 Google Sheets。";
+    $("live-status").textContent = latest
+      ? `${message} 上次成功更新：${pacific.format(new Date(latest.updatedAt))}（加州时间）`
+      : message;
+  } finally {
+    pending = false;
+  }
+}
+
+void refresh();
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) void refresh();
+});
+setInterval(() => {
+  if (!document.hidden) void refresh();
+}, 60000);
+</script>
 </body>
 </html>
