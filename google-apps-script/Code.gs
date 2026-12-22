@@ -137,18 +137,35 @@ function publicData_(book) {
   const { xp, points } = scoreJournal(book.entries);
   const realm = cultivationState(xp, book.progress);
   const categories = Object.fromEntries(CATEGORIES.map(key => [key, { xp: 0, minutes: 0 }]));
+  const byDate = new Map();
   for (const [entry, value] of points) {
     categories[entry.category].xp += value;
     categories[entry.category].minutes += entry.minutes ?? 0;
+    if (!byDate.has(entry.date)) {
+      byDate.set(entry.date, Object.fromEntries(CATEGORIES.map(key => [key, 0])));
+    }
+    byDate.get(entry.date)[entry.category] += value;
   }
-  return { version: 1, revision: book.revision, updatedAt: new Date().toISOString(), categories,
+  const daily = [...byDate].sort(([left], [right]) => right.localeCompare(left))
+    .map(([date, xpByCategory]) => ({ date, xpByCategory }));
+  const snapshot = {
+    version: 1, revision: book.revision, updatedAt: new Date().toISOString(),
+    categories, dailyCount: daily.length,
     realm: { xp: realm.xp, name: realm.name, start: realm.start, target: realm.target,
-      next: realm.next, symbol: realm.symbol, location: realm.location } };
+      next: realm.next, symbol: realm.symbol, location: realm.location },
+  };
+  return { snapshot, daily };
 }
 
 function publish_(sheet, book) {
-  const snapshot = publicData_(book);
-  sheet.getRange("A1").setValue(JSON.stringify(snapshot));
+  const { snapshot, daily } = publicData_(book);
+  // A1 stays compatible with the previous homepage. Each subsequent row contains only one calendar day's XP.
+  const rows = [[JSON.stringify(snapshot)], ...daily.map(day => [JSON.stringify(day)])];
+  const previous = sheet.getLastRow();
+  while (rows.length < previous) rows.push([""]);
+  const extra = rows.length - sheet.getMaxRows();
+  if (extra > 0) sheet.insertRowsAfter(sheet.getMaxRows(), extra);
+  sheet.getRange(1, 1, rows.length, 1).setValues(rows);
   SpreadsheetApp.flush();
   return snapshot.updatedAt;
 }

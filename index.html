@@ -7,6 +7,59 @@
   <meta name="theme-color" content="#10201d">
   <title>成长进行时 · Life in Progress</title>
 <link rel="stylesheet" href="./style.css">
+<style>
+.game-header { grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); }
+.author-nav { justify-self:end; color:#e3ca98; border:1px solid #cbb38360; border-radius:999px; padding:8px 15px; font-size:.82rem; text-decoration:none; white-space:nowrap; }
+.author-nav:hover { background:#cbb38320; }
+.growth-panel { display:grid; gap:18px; color:#f4ead3; }
+.growth-heading,.growth-box-heading { display:flex; justify-content:space-between; align-items:end; gap:12px; flex-wrap:wrap; }
+.growth-heading { padding:17px 2px 0; }
+.growth-heading h2 { font:700 clamp(2.05rem,5vw,3rem)/1.12 "Noto Serif CJK SC","Songti SC",serif; margin:0; letter-spacing:.06em; }
+.growth-heading p,.growth-subtle { color:#c9c6ac; margin:7px 0 0; font-size:.84rem; }
+.growth-badge { align-self:center; padding:8px 14px; border-radius:100px; border:1px solid #d2aa6e61; color:#f0d8a3; background:#c7955415; white-space:nowrap; }
+.growth-panel h3 { color:#eedcba; }
+.growth-section-title { margin:0 0 10px; font-size:.9rem; }
+.growth-panel .stats .stat { min-height:95px; background:linear-gradient(146deg,#254137,#1c2e28); }
+.growth-box { border:1px solid #c1a87640; border-radius:23px; padding:clamp(14px,3vw,23px); background:linear-gradient(154deg,#243b32e6,#172b23fa); box-shadow:0 13px 29px #060e0a38; min-width:0; }
+.growth-box h3 { margin:0; font-size:1.18rem; font-family:"Noto Serif CJK SC","Songti SC",serif; }
+.growth-filters { display:flex; gap:3px; padding:3px; border-radius:999px; background:#111e19bf; }
+.growth-filters button { border:0; padding:6px 10px; background:transparent; color:#cfc6af; border-radius:999px; white-space:nowrap; font:inherit; font-size:.78rem; cursor:pointer; }
+.growth-filters button[aria-pressed="true"] { background:#496755; color:#fff0ca; }
+.growth-empty { padding:14px 0 1px; color:#ded0b2; font-size:.9rem; }
+.daily-bars { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:6px; min-height:114px; margin:14px 0; }
+.day-bar { border-radius:11px; min-width:0; padding:7px 2px; background:#0f241d66; display:grid; align-items:end; justify-items:center; grid-template-rows:1em 54px 1em; gap:4px; }
+.day-bar strong,.day-bar span:last-child { font-size:.72rem; color:#e6d4ae; white-space:nowrap; }
+.day-bar-track { display:flex; align-items:end; justify-content:center; height:100%; width:100%; }
+.day-bar-fill { display:block; min-height:2px; width:clamp(10px,4vw,27px); border-radius:5px 5px 2px 2px; background:linear-gradient(#ecd692,#7c996e); }
+.growth-table-scroll { overflow:auto; border:1px solid #bca37129; border-radius:13px; }
+.growth-table { border-collapse:collapse; width:100%; min-width:570px; font-size:.85rem; }
+.growth-table th,.growth-table td { padding:10px 8px; text-align:right; white-space:nowrap; border-bottom:1px solid #b9a47b26; }
+.growth-table thead th { color:#e6d6b4; background:#152922; font-size:.74rem; }
+.growth-table th:first-child { text-align:left; padding-left:13px; position:sticky; left:0; background:#20382e; }
+.growth-table thead th:first-child { background:#152922; }
+.growth-table td:last-child { color:#edd699; font-weight:700; padding-right:13px; }
+.growth-table thead th:last-child { padding-right:13px; }
+.growth-table tbody tr:hover td { background:#e5d4ad0e; }
+.growth-table tbody tr:last-child td,.growth-table tbody tr:last-child th { border-bottom:0; }
+.growth-table .xp-zero { color:#acb2a5; }
+.cat-dot { display:inline-block; height:7px; width:7px; border-radius:50%; background:var(--dot,#b5c0a6); margin-right:5px; vertical-align:1px; }
+.guide-grid { display:grid; grid-template-columns:.9fr 1.1fr; gap:13px; align-items:start; }
+.guide-grid dl { margin:12px 0 0; }
+.guide-grid dl div { border-top:1px solid #c4a97c35; padding:11px 0; }
+.guide-grid dt { font-size:.88rem; color:#fae5ba; font-weight:650; margin-bottom:5px; }
+.guide-grid dd { margin:0; color:#d5d1b8; font-size:.85rem; line-height:1.6; }
+.guide-footnote { margin:0 2px; color:#c7c5ac; font-size:.82rem; line-height:1.65; }
+@media(max-width:690px) {
+  .game-header { grid-template-columns:1fr auto; padding-block:9px; }
+  .game-nav { grid-row:2; grid-column:1 / -1; justify-self:center; }
+  .author-nav { grid-row:1; grid-column:2; padding:7px 10px; }
+  .guide-grid { grid-template-columns:1fr; }
+  .growth-panel .stats { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .growth-heading { padding-top:8px; }
+  .daily-bars { min-height:94px; }
+  .day-bar { grid-template-rows:1em 40px 1em; }
+}
+</style>
 </head>
 <body>
   <header class="game-header wrap">
@@ -14,8 +67,9 @@
     <nav class="game-nav" aria-label="成长进行时">
       <button id="nav-cultivation" type="button" aria-controls="cultivation" aria-pressed="true">修行</button>
       <button id="nav-progress" type="button" aria-controls="progress" aria-pressed="false">成长</button>
+      <button id="nav-guide" type="button" aria-controls="guide" aria-pressed="false">修行指南</button>
     </nav>
-    <a id="author-link" class="game-icon author-icon" aria-label="打开私有作者入口" title="打开私有作者入口" hidden>✿</a>
+    <a id="author-link" class="author-nav" href="https://script.google.com/macros/s/AKfycbxgZbp16ZS3yBWCMiD6qmELpZFaWgw-mSPE1XpxwoWUzz-1pHZRCMfg6FlCQkHuOcy8PQ/exec">作者入口</a>
   </header>
   <main class="wrap">
     <section id="cultivation" class="game-panel cultivation" aria-label="修行场景">
@@ -47,9 +101,57 @@
         <ol id="cultivation-path" aria-label="飞升前的境界"></ol>
       </div>
     </section>
-    <section id="progress" class="game-panel" hidden aria-labelledby="progress-title">
-      <div class="section-head"><h2 id="progress-title">成长地图</h2><span id="public-total" class="eyebrow"></span></div>
-      <div id="public-stats" class="stats"></div>
+    <section id="progress" class="game-panel growth-panel" hidden aria-labelledby="progress-title">
+      <div class="growth-heading">
+        <div><h2 id="progress-title">成长地图</h2><p>加州时间 · 按天查看每一类获得的 XP</p></div>
+        <span id="public-total" class="growth-badge"></span>
+      </div>
+      <section aria-labelledby="skill-title">
+        <h3 id="skill-title" class="growth-section-title">五类累计</h3>
+        <div id="public-stats" class="stats"></div>
+      </section>
+      <section class="growth-box" aria-labelledby="daily-title">
+        <div class="growth-box-heading">
+          <div><h3 id="daily-title">每日修行</h3><p id="daily-range" class="growth-subtle"></p></div>
+          <div class="growth-filters" aria-label="每日记录范围">
+            <button id="range-week" type="button" aria-pressed="true">近 7 天</button>
+            <button id="range-month" type="button" aria-pressed="false">近 30 天</button>
+            <button id="range-all" type="button" aria-pressed="false">全部</button>
+          </div>
+        </div>
+        <p id="daily-status" class="growth-empty" role="status">正在读取每日汇总…</p>
+        <div id="daily-data" hidden>
+          <p class="growth-subtle">最后 7 个日历日 · 每日总 XP</p>
+          <div id="daily-bars" class="daily-bars" role="img"></div>
+          <div class="growth-table-scroll" tabindex="0" role="region" aria-label="各日期分类经验表">
+            <table class="growth-table">
+              <caption class="visually-hidden">按加州日期列出的五类经验，单位为 XP</caption>
+              <thead><tr id="daily-head"></tr></thead>
+              <tbody id="daily-rows"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </section>
+    <section id="guide" class="game-panel growth-panel" hidden aria-labelledby="guide-title">
+      <div class="growth-heading">
+        <div><h2 id="guide-title">修行指南</h2><p>一点点累积，点亮生活的五个方向。</p></div>
+      </div>
+      <div class="guide-grid">
+        <section class="growth-box guide-mechanics" aria-labelledby="xp-title">
+          <h3 id="xp-title">经验怎么算</h3>
+          <dl>
+            <div><dt>日常活动</dt><dd>每项记 0.5、1、2 或 3 XP，按投入程度记录。</dd></div>
+            <div><dt>计划完成</dt><dd>完成事先列下的同日计划，多得 1 XP。没完成的计划记 0 XP。</dd></div>
+            <div><dt>境界与馈赠</dt><dd>五类活动经验和系统馈赠共同累积为总修为。每日分类表记录活动经验与计划加成，馈赠计在总修为。</dd></div>
+          </dl>
+        </section>
+        <section class="growth-box guide-categories" aria-labelledby="category-title">
+          <h3 id="category-title">五类修行</h3>
+          <dl id="category-guide"></dl>
+        </section>
+      </div>
+      <p class="guide-footnote">公开页展示等级、分类经验和汇总时长。日录正文与计划内容保存在私有作者页。所有日期与更新时间采用加州时间。</p>
     </section>
   </main>
   <footer class="wrap footer"><span>Life in Progress</span><span>所有日期和时间均为加州时间</span></footer>
@@ -103,9 +205,10 @@ function element(tag, text, className) {
 }
 
 for (const name of realms) $("cultivation-path").append(element("li", name));
-for (const name of ["cultivation", "progress"]) {
+const views = ["cultivation", "progress", "guide"];
+for (const name of views) {
   $("nav-" + name).addEventListener("click", () => {
-    for (const target of ["cultivation", "progress"]) {
+    for (const target of views) {
       $(target).hidden = name !== target;
       $("nav-" + target).setAttribute("aria-pressed", String(name === target));
     }
@@ -116,10 +219,9 @@ try {
   const url = new URL(authorUrl);
   if (url.origin === "https://script.google.com" && url.pathname.endsWith("/exec")) {
     $("author-link").href = url.href;
-    $("author-link").hidden = false;
   }
 } catch {
-  // The public dashboard can run without an author shortcut.
+  // Keep the supplied production owner link when local configuration does not override it.
 }
 
 function render(snapshot) {
@@ -156,6 +258,126 @@ function render(snapshot) {
   $("live-status").textContent = `更新于 ${pacific.format(new Date(snapshot.updatedAt))}（加州时间）`;
 }
 
+const guide = {
+  recreation: ["娱乐休闲", "留时间给喜欢的书、电影、游戏，或任何让你放松下来的事。"],
+  academia: ["学术与工作", "记录研究、阅读、教学和工作项目中的进展。"],
+  health: ["健康与运动", "比如散步、训练，或给睡眠和恢复留出时间。"],
+  side_quests: ["兴趣与探索", "做一个小项目、试一项新技能，或者认真跟进一个好奇心。"],
+  daily_life: ["日常生活", "整理、做饭、洗衣、跑腿，以及让生活有条理的小事。"],
+};
+const heads = $("daily-head");
+for (const [text, tone] of [["日期", null], ...Object.values(categories), ["合计", null]]) {
+  const th = element("th");
+  th.scope = "col";
+  if (tone) th.append(categoryDot(tone));
+  th.append(text);
+  heads.append(th);
+}
+for (const [key, [name, description]] of Object.entries(guide)) {
+  const item = element("div");
+  const title = element("dt");
+  title.append(categoryDot(categories[key][1]), name);
+  item.append(title, element("dd", description));
+  $("category-guide").append(item);
+}
+
+function categoryDot(color) {
+  const dot = element("span", undefined, "cat-dot");
+  dot.setAttribute("aria-hidden", "true");
+  dot.style.setProperty("--dot", color);
+  return dot;
+}
+
+const ranges = { week: 7, month: 30, all: null };
+let activeRange = "week";
+let dailyData = null;
+
+function moveDate(date, days) {
+  const time = new Date(date + "T00:00:00Z");
+  time.setUTCDate(time.getUTCDate() + days);
+  return time.toISOString().slice(0, 10);
+}
+
+function dateExists(value) {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(value + "T00:00:00Z");
+  return Number.isFinite(date.valueOf()) && date.toISOString().slice(0, 10) === value;
+}
+
+function readDaily(values, snapshot) {
+  if (!Number.isSafeInteger(snapshot.dailyCount) || snapshot.dailyCount < 0) return null;
+  if (snapshot.dailyCount !== values.length - 1) throw Error("公开每日汇总的行数不完整。");
+  const known = new Set();
+  return values.slice(1).map(([raw]) => {
+    const item = JSON.parse(raw);
+    if (!dateExists(item.date) || known.has(item.date) || !Object.keys(categories).every(key =>
+      Number.isFinite(item.xpByCategory?.[key]) && item.xpByCategory[key] >= 0)) {
+      throw Error("公开每日汇总格式有误。");
+    }
+    known.add(item.date);
+    const total = Object.keys(categories).reduce((sum, key) => sum + item.xpByCategory[key], 0);
+    return { date: item.date, xpByCategory: item.xpByCategory, total };
+  }).sort((a, b) => b.date.localeCompare(a.date));
+}
+
+function renderDaily() {
+  const status = $("daily-status");
+  const box = $("daily-data");
+  const records = dailyData;
+  for (const range of Object.keys(ranges)) {
+    $("range-" + range).setAttribute("aria-pressed", String(range === activeRange));
+  }
+  if (!records?.length) {
+    status.hidden = false;
+    box.hidden = true;
+    $("daily-range").textContent = "";
+    status.textContent = records === null ? "每日汇总会在新版作者页发布后出现。" : "还没有已发布的每日修行记录。";
+    return;
+  }
+  const end = records[0].date;
+  const start = ranges[activeRange] ? moveDate(end, 1 - ranges[activeRange]) : records.at(-1).date;
+  $("daily-range").textContent = `${start} 至 ${end}（加州时间）`;
+  const shown = records.filter(day => day.date >= start);
+  const bars = Array.from({ length: 7 }, (_, index) => {
+    const date = moveDate(end, index - 6);
+    return { date, total: records.find(item => item.date === date)?.total ?? 0 };
+  });
+  const max = Math.max(1, ...bars.map(day => day.total));
+  $("daily-bars").setAttribute("aria-label", "最后七天的每日总经验：" +
+    bars.map(day => `${day.date} 为 ${day.total} XP`).join("，"));
+  $("daily-bars").replaceChildren(...bars.map(({ date, total }) => {
+    const bar = element("div", undefined, "day-bar");
+    bar.setAttribute("aria-hidden", "true");
+    const track = element("span", undefined, "day-bar-track");
+    const fill = element("span", undefined, "day-bar-fill");
+    fill.style.height = total / max * 100 + "%";
+    track.append(fill);
+    bar.append(element("strong", String(total)), track, element("span", date.slice(5).replace("-", "/")));
+    return bar;
+  }));
+  $("daily-rows").replaceChildren(...shown.map(({ date, xpByCategory, total }) => {
+    const row = element("tr");
+    const day = element("th", date);
+    day.scope = "row";
+    row.append(day);
+    for (const key of Object.keys(categories)) {
+      const value = xpByCategory[key];
+      row.append(element("td", String(value), value === 0 ? "xp-zero" : undefined));
+    }
+    row.append(element("td", `${total} XP`));
+    return row;
+  }));
+  box.hidden = false;
+  status.hidden = true;
+}
+
+for (const range of Object.keys(ranges)) {
+  $("range-" + range).addEventListener("click", () => {
+    activeRange = range;
+    renderDaily();
+  });
+}
+
 function validSnapshot(value) {
   return value?.version === 1 && Number.isSafeInteger(value.revision) &&
     Number.isFinite(Date.parse(value.updatedAt)) &&
@@ -188,18 +410,21 @@ async function refresh() {
     $("live-status").textContent = !config ? "读取 config.js 失败。请检查它是否与主页放在同一目录。" :
       !publicSheetId ? "已读到 config.js，但 publicSheetId 缺失或格式不对。" :
       "已读到 config.js，但 sheetsApiKey 缺失。";
+    $("daily-status").textContent = $("live-status").textContent;
     return;
   }
   if (pending) return;
   pending = true;
   try {
-    const url = new URL(`https://sheets.googleapis.com/v4/spreadsheets/${publicSheetId}/values/Summary%21A1`);
+    const url = new URL(`https://sheets.googleapis.com/v4/spreadsheets/${publicSheetId}/values/Summary%21A:A`);
     url.searchParams.set("key", sheetsApiKey);
     const response = await fetch(url, { cache: "no-store" });
     if (!response.ok) throw Error(await sheetsError(response));
     const { values } = await response.json();
     if (!values?.[0]?.[0]) {
       $("live-status").textContent = "暂未发布第一份汇总。";
+      dailyData = [];
+      renderDaily();
       return;
     }
     let snapshot;
@@ -211,12 +436,21 @@ async function refresh() {
     if (!validSnapshot(snapshot)) throw Error("已读到汇总表，但汇总格式不正确。");
     latest = snapshot;
     render(snapshot);
+    try {
+      dailyData = readDaily(values, snapshot);
+      renderDaily();
+    } catch {
+      dailyData = null;
+      renderDaily();
+      $("daily-status").textContent = "每日汇总暂不完整，请在作者页重新同步。";
+    }
   } catch (error) {
     const message = typeof error?.message === "string" && error.message.startsWith("已读")
       ? error.message : "已读取配置，但当前网络未能连接 Google Sheets。";
     $("live-status").textContent = latest
       ? `${message} 上次成功更新：${pacific.format(new Date(latest.updatedAt))}（加州时间）`
       : message;
+    if (!latest) $("daily-status").textContent = message;
   } finally {
     pending = false;
   }
