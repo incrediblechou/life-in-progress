@@ -354,3 +354,5 @@ fieldset { border:1px solid var(--line); border-radius:12px; }
   .stage-controls { padding-top:4px; }
   .stage-controls .game-action { min-height:40px; }
 }
+.public-stamp { color:#ebdcbd; margin:5px auto 0; text-align:center; font-size:.84rem; line-height:1.55; padding:6px 12px; border-radius:999px; background:#14271ee0; }
+.author-icon { display:grid; place-items:center; text-decoration:none; }
