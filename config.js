@@ -3,4 +3,4 @@ export const publicSheetId = "https://docs.google.com/spreadsheets/d/1uf7IKFmaIB
 // Restrict this browser key to the Google Sheets API and your GitHub Pages origin.
 export const sheetsApiKey = "AIzaSyAdmASfNhm-ovQ1jmRo4DLtQSZseO2UQMk";
 // Optional: Google-displayed /exec URL for the web app deployed to "Only myself".
-export const authorUrl = "";
+export const authorUrl = "https://incrediblechou.github.io/*";
