@@ -1,0 +1,130 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Life in Progress import",
+  "type": "object",
+  "required": [
+    "version",
+    "entries"
+  ],
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "entries": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "kind",
+          "date",
+          "title"
+        ],
+        "properties": {
+          "kind": {
+            "enum": [
+              "activity",
+              "journal",
+              "summary",
+              "plan"
+            ]
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "notes": {
+            "type": "string",
+            "maxLength": 20000
+          },
+          "category": {
+            "enum": [
+              "recreation",
+              "academia",
+              "health",
+              "side_quests",
+              "daily_life"
+            ]
+          },
+          "effort": {
+            "enum": [
+              0.5,
+              1,
+              2,
+              3
+            ]
+          },
+          "minutes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 1440
+          },
+          "planned_title": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 120
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": {
+                "kind": {
+                  "const": "activity"
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "category",
+                "effort"
+              ]
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "kind": {
+                  "const": "plan"
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "category"
+              ]
+            }
+          },
+          {
+            "if": {
+              "properties": {
+                "kind": {
+                  "const": "summary"
+                }
+              }
+            },
+            "then": {
+              "required": [
+                "notes"
+              ],
+              "properties": {
+                "notes": {
+                  "minLength": 1
+                }
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+}

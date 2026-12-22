@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <meta name="theme-color" content="#10201d">
+  <title>成长进行时 · Life in Progress</title>
+<link rel="stylesheet" href="./style.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <header class="game-header wrap">
+    <span class="game-brand"><i aria-hidden="true">修</i> 成长进行时</span>
+    <nav class="game-nav" aria-label="成长进行时">
+      <button id="nav-cultivation" type="button" aria-controls="cultivation" aria-pressed="true">修行</button>
+      <button id="nav-journal" type="button" aria-controls="journal" aria-pressed="false">日录</button>
+      <button id="nav-progress" type="button" aria-controls="progress" aria-pressed="false">成长</button>
+    </nav>
+    <button id="flower" class="game-icon" type="button" aria-label="作者区" title="作者区">✿</button>
+  </header>
+  <main class="wrap">
+    <section id="cultivation" class="game-panel cultivation" aria-label="修行场景">
+      <div class="game-stage" id="game-stage">
+        <div class="stage-hud">
+          <span id="realm-location" class="realm-location">人界</span>
+          <button id="reward-open" type="button" class="gift-button" hidden>
+            <span class="gift-emblem" aria-hidden="true">✦</span>
+            <span><strong>系统馈赠</strong><small id="reward-next"></small></span>
+          </button>
+        </div>
+        <div class="altar">
+          <div class="sigil" id="cultivation-sigil" aria-hidden="true">
+            <div class="sigil-ring outer"></div>
+            <div class="sigil-ring markings"></div>
+            <div class="sigil-ring inner"></div>
+            <div id="sigil-symbol" class="sigil-symbol">气</div>
+            <div class="sigil-energy"></div>
+          </div>
+          <h1 id="cultivation-rank" class="cultivation-rank">炼气</h1>
+          <div id="cultivation-state" class="game-score" role="status">
+            <span id="cultivation-points" class="cultivation-score"></span>
+            <span id="cultivation-next" class="cultivation-next"></span>
+          </div>
+          <div id="cultivation-progress" class="game-meter" role="progressbar" aria-label="下一次突破的进度" aria-valuemin="0" aria-valuenow="0" aria-valuemax="5"><div id="cultivation-fill"></div></div>
+        </div>
+        <div class="stage-controls">
+          <button id="cultivation-add" type="button" class="game-action primary-action">导入记录</button>
+          <button id="cultivation-trial" type="button" class="game-action trial-action" hidden>渡劫</button>
+        </div>
+        <div id="game-feedback" class="game-feedback" aria-hidden="true"></div>
+      </div>
+      <div class="realm-track">
+        <span>境界</span>
+        <ol id="cultivation-path" aria-label="飞升前的境界"></ol>
+      </div>
+    </section>
+    <section id="journal" class="game-panel" hidden aria-labelledby="journal-title">
+      <div class="section-head"><h2 id="journal-title">日录</h2><span id="journal-mode" class="muted">公开记录</span></div>
+      <div class="daily-layout">
+        <section class="daily-panel" aria-labelledby="daily-title">
+          <div class="daily-heading">
+            <h3 id="daily-title">当日记录</h3>
+            <div class="date-controls">
+              <button type="button" class="quiet" id="earlier-date" aria-label="上一个有记录的日期">‹</button>
+              <label class="visually-hidden" for="journal-date">选择日期</label><input id="journal-date" type="date">
+              <button type="button" class="quiet" id="later-date" aria-label="下一个有记录的日期">›</button>
+            </div>
+          </div>
+          <div id="daily-summary" class="daily-summary"></div>
+          <div id="daily-feed" class="feed" aria-live="polite"></div>
+        </section>
+        <section class="daily-panel" id="tomorrow-panel" aria-labelledby="tomorrow-title" hidden>
+          <div class="daily-heading"><h3 id="tomorrow-title">明日计划</h3><span id="tomorrow-date" class="muted"></span></div>
+          <div id="plan-feed" class="feed"></div>
+        </section>
+      </div>
+    </section>
+    <section id="progress" class="game-panel" hidden aria-labelledby="progress-title">
+      <div class="section-head"><h2 id="progress-title">成长地图</h2><span id="public-total" class="eyebrow"></span></div>
+      <div id="public-stats" class="stats"></div>
+    </section>
+  </main>
+  <dialog id="reward-dialog" class="reward-dialog" aria-labelledby="reward-title">
+    <div class="reward-sheet">
+      <button id="reward-close" type="button" class="bare-button reward-close" aria-label="关闭馈赠">✕</button>
+      <h2 id="reward-title">系统馈赠</h2>
+      <div id="reward-seal" class="reward-token" aria-hidden="true" hidden>封</div>
+      <div class="reward-sparks" id="reward-sparks" aria-hidden="true"></div>
+      <p id="reward-intro" hidden></p>
+      <div id="reward-detail" class="reward-detail" hidden>
+        <h3 id="reward-name"></h3>
+        <div id="reward-bonus" class="reward-bonus"></div>
+        <p id="reward-message"></p>
+        <p id="reward-more" class="gift-more" hidden></p>
+      </div>
+      <ul id="reward-feed" aria-label="最近三份馈赠" hidden></ul>
+      <button id="reward-reveal" type="button" class="game-action primary-action" hidden>揭开封印</button>
+      <button id="reward-done" type="button" class="game-action" hidden>继续修行</button>
+    </div>
+  </dialog>
+  <footer class="wrap footer"><span>Life in Progress</span><a href="./ai-guide.md">AI 导入指南</a></footer>
+
+  <dialog id="gate" aria-labelledby="gate-title">
+    <form id="login" class="login">
+      <div class="section-head"><h2 id="gate-title">作者入口</h2><button type="button" class="quiet" id="gate-close" aria-label="关闭">✕</button></div>
+      <p id="gate-hint"></p>
+      <label>作者口令<input id="pin" type="password" required maxlength="80"></label>
+      <button class="primary" type="submit">进入作者区</button>
+      <p id="gate-error" role="alert"></p>
+    </form>
+  </dialog>
+
+  <dialog id="studio" aria-labelledby="studio-title">
+    <div class="studio-inner">
+      <header class="section-head studio-head"><h2 id="studio-title">导入与管理</h2><button id="lock" class="quiet" type="button">完成</button></header>
+      <div id="status" class="status" role="status" aria-live="polite"></div>
+      <section id="import-panel" class="panel">
+        <h3>AI 导入</h3>
+        <p class="muted">把指令和每天做过的事发给你习惯用的 AI。再上传或粘贴 AI 整理的 JSON。</p>
+        <div class="actions"><a href="./ai-guide.md" target="_blank" rel="noopener">AI 指南 ↗</a><button id="copy-guide" class="quiet" type="button">复制指令和近期计划</button></div>
+        <label class="visually-hidden" for="import-text">粘贴 JSON</label>
+        <textarea id="import-text" rows="4" placeholder="粘贴 JSON"></textarea>
+        <div class="actions"><button id="upload-import" class="primary" type="button">上传 JSON</button><button id="preview-import" class="secondary" type="button">预览粘贴内容</button></div>
+        <input id="import-file" class="visually-hidden" type="file" accept=".json,application/json" tabindex="-1">
+        <div id="import-review" hidden aria-live="polite"></div>
+      </section>
+      <section id="edit-panel" class="panel" hidden>
+        <h3>编辑已导入记录</h3>
+        <form id="editor">
+          <label>日期<input id="date" type="date" required></label>
+          <label>标题<input id="entry-title" required maxlength="120"></label>
+          <label id="category-field">分类<select id="category"></select></label>
+          <div id="activity-fields" class="fields">
+            <label>投入程度<select id="effort"><option value="0.5">随手小事 · 0.5 XP</option><option value="1">开始做 · 1 XP</option><option value="2">有意识地投入 · 2 XP</option><option value="3">克服阻力或重新开始 · 3 XP</option></select></label>
+            <label>分钟数（选填）<input id="minutes" type="number" min="0" max="1440" step="1"></label>
+            <label>对应计划标题（选填）<input id="planned-title" maxlength="120"></label>
+          </div>
+          <label>正文或备注<textarea id="notes" rows="4" maxlength="20000"></textarea></label>
+          <label>可见性<select id="visibility"></select></label>
+          <div class="actions"><button class="primary" type="submit">保存修改</button><button class="quiet" type="button" id="cancel-edit">取消</button></div>
+        </form>
+      </section>
+      <details id="manage-panel" class="panel">
+        <summary>发布、备份与锁定</summary>
+        <div class="manage-actions"><button id="publish" class="secondary" type="button">下载 public.json</button><button id="export-records" class="secondary" type="button">下载全部记录 JSON</button><button id="backup" class="secondary" type="button">备份 ZIP</button><button id="restore" class="quiet" type="button">恢复备份</button><button id="signout" class="quiet" type="button">锁定作者区</button></div>
+        <input id="restore-file" class="visually-hidden" type="file" accept=".zip,.json" tabindex="-1">
+        <p class="muted">发布时只提交 public.json。全部记录 JSON 和 ZIP 包含私人内容。</p>
+      </details>
+    </div>
+  </dialog>
+</body>
+</html>
