@@ -247,7 +247,7 @@
         <section class="growth-box guide-mechanics" aria-labelledby="xp-title">
           <h3 id="xp-title">经验怎么算</h3>
           <dl>
-            <div><dt>日常活动</dt><dd>每项记 0.5、1、2 或 3 XP，按投入程度记录。</dd></div>
+            <div><dt>日常活动</dt><dd>每项记 0.25、0.5、1、2 或 3 XP，按投入程度记录。</dd></div>
             <div><dt>计划完成</dt><dd>完成事先列下的同日计划，多得 1 XP。没完成的计划记 0 XP。</dd></div>
             <div><dt>境界与馈赠</dt><dd>五类活动经验和系统馈赠共同累积为总修为。每日分类表记录活动经验与计划加成，馈赠计在总修为。</dd></div>
           </dl>
@@ -322,7 +322,7 @@ const translations = {
   "一点点累积，点亮生活的五个方向。": "Small steps across five areas of life.",
   "经验怎么算": "How XP works",
   "日常活动": "Daily activities",
-  "每项记 0.5、1、2 或 3 XP，按投入程度记录。": "Each activity earns 0.5, 1, 2, or 3 XP based on effort.",
+  "每项记 0.25、0.5、1、2 或 3 XP，按投入程度记录。": "Each activity earns 0.25, 0.5, 1, 2, or 3 XP based on effort.",
   "计划完成": "Completed plans",
   "完成事先列下的同日计划，多得 1 XP。没完成的计划记 0 XP。": "Completing an activity planned for that day earns 1 extra XP. Unfinished plans earn 0 XP.",
   "境界与馈赠": "Realms & gifts",
@@ -338,8 +338,8 @@ const translations = {
   "整理、做饭、洗衣、跑腿，以及让生活有条理的小事。": "Tidy up, cook, do laundry or errands, and take care of everyday chores.",
   "合计": "Total",
   "查看总结": "View recap",
-  "每日汇总会在新版作者页发布后出现。": "Daily progress will appear after the updated author page publishes it.",
-  "还没有已发布的每日修行记录。": "No daily progress has been published yet.",
+  "尚未同步每日 XP。请在作者页点「同步公开每日汇总」。": "Daily XP has not synced. Select Sync public daily XP in the author page.",
+  "还没有已同步的每日 XP。": "No daily XP has synced yet.",
   "已读取配置，但浏览器无法加载 Google 的公开表格读取组件。": "The configuration loaded, but the browser could not load the Google Sheets reader.",
   "已读取配置，但公开汇总表响应超时。": "The public summary sheet timed out.",
   "已读取配置，但无法查看公开汇总表。请检查该表的共享权限。": "The public summary sheet could not be read. Check its sharing permissions.",
@@ -348,7 +348,7 @@ const translations = {
   "暂未发布第一份汇总。": "The first summary has yet to be published.",
   "已读到汇总表，但 Summary!A1 中的内容不是有效的汇总。": "The sheet loaded, but Summary!A1 does not contain valid summary data.",
   "已读到汇总表，但汇总格式不正确。": "The sheet loaded, but the summary format is invalid.",
-  "每日汇总暂不完整，请在作者页重新同步。": "Daily progress is incomplete. Sync again from the author page.",
+  "每日 XP 数据不完整。请在作者页点「同步公开每日汇总」。": "Daily XP is incomplete. Select Sync public daily XP in the author page.",
   "已读取配置，但当前网络未能连接 Google Sheets。": "The configuration loaded, but Google Sheets could not be reached."
 };
 
@@ -629,7 +629,7 @@ function renderDaily() {
     status.hidden = false;
     box.hidden = true;
     $("daily-range").textContent = "";
-    status.textContent = records === null ? t("每日汇总会在新版作者页发布后出现。") : t("还没有已发布的每日修行记录。");
+    status.textContent = records === null ? t("尚未同步每日 XP。请在作者页点「同步公开每日汇总」。") : t("还没有已同步的每日 XP。");
     return;
   }
   const end = records[0].date;
@@ -810,7 +810,7 @@ async function refresh() {
     } catch {
       dailyData = null;
       renderDaily();
-      $("daily-status").textContent = t("每日汇总暂不完整，请在作者页重新同步。");
+      $("daily-status").textContent = t("每日 XP 数据不完整。请在作者页点「同步公开每日汇总」。");
     }
   } catch (error) {
     const message = typeof error?.message === "string" && error.message.startsWith("已读")

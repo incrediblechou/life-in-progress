@@ -1,4 +1,7 @@
 const CALIFORNIA = "America/Los_Angeles";
+const PUBLIC_SUMMARY_LIMIT = 140;
+const MOOD_LIMIT = 3;
+const MOOD_EMOJI = /^(?:\p{Regional_Indicator}{2}|[0-9#*]\uFE0F?\u20E3|\p{Extended_Pictographic}[\uFE0E\uFE0F]?\p{Emoji_Modifier}?(?:\u200D\p{Extended_Pictographic}[\uFE0E\uFE0F]?\p{Emoji_Modifier}?)*)$/u;
 const CATEGORIES = ["recreation", "academia", "health", "side_quests", "daily_life"];
 const LABELS = {
   recreation: "娱乐休闲", academia: "学术与工作", health: "健康与运动",
@@ -100,10 +103,17 @@ function checkImport_(text) {
   if (typeof text !== "string" || text.length > 2000000) throw Error("请分批导入小于 2 MB 的 JSON。");
   const doc = JSON.parse(text.trim().replace(/^```(?:json)?\s*\n([\s\S]*?)\n```$/i, "$1"));
   if (doc?.version !== 1 || !Array.isArray(doc.entries) || !doc.entries.length) throw Error("请上传 version 为 1 且含有 entries 的 JSON。");
+  const publicDates = new Set();
   const entries = doc.entries.map((raw, index) => {
     const kind = raw?.kind;
     const title = typeof raw?.title === "string" ? raw.title.trim() : "";
     const notes = raw?.notes ?? "";
+    if (kind === "public_summary") {
+      const entry = publicSummaryEntry_(raw.date, notes, raw.emojis);
+      if ((!entry.notes && !entry.emojis?.length) || publicDates.has(entry.date)) throw Error("每个日期只能导入一条非空公开总结。");
+      publicDates.add(entry.date);
+      return entry;
+    }
     if (!["activity","plan","summary","journal"].includes(kind) || !validDate_(raw.date) || !title ||
         title.length > 120 || typeof notes !== "string" || notes.length > 20000 || (kind === "summary" && !notes.trim())) {
       throw Error("第 " + (index + 1) + " 条的类型、日期、标题或正文不合要求。");
@@ -115,7 +125,7 @@ function checkImport_(text) {
     }
     if (kind === "activity") {
       const minutes = raw.minutes ?? null;
-      if (![0.5,1,2,3].includes(raw.effort) || (minutes !== null && (!Number.isInteger(minutes) || minutes < 0 || minutes > 1440))) {
+      if (![0.25,0.5,1,2,3].includes(raw.effort) || (minutes !== null && (!Number.isInteger(minutes) || minutes < 0 || minutes > 1440))) {
         throw Error("第 " + (index + 1) + " 条的经验或分钟数不合要求。");
       }
       const link = raw.planned_title ?? "";
@@ -131,7 +141,23 @@ function checkImport_(text) {
   };
 }
 
-function scope_(entry) { return entry.date + (entry.kind === "plan" ? ":plan" : ":log"); }
+function publicSummaryEntry_(date, text, emojis = []) {
+  if (!validDate_(date)) throw Error("请选择有效的日期。");
+  if (typeof text !== "string" || Array.from(text.trim()).length > PUBLIC_SUMMARY_LIMIT) {
+    throw Error("公开总结最多 " + PUBLIC_SUMMARY_LIMIT + " 个字符。");
+  }
+  if (!Array.isArray(emojis) || emojis.length > MOOD_LIMIT ||
+      emojis.some(value => typeof value !== "string" || value.length > 32 || !MOOD_EMOJI.test(value))) {
+    throw Error("请选择最多三个有效的心情表情。");
+  }
+  const selected = [...new Set(emojis)];
+  return { kind: "public_summary", date, title: "公开总结", notes: text.trim(), ...(selected.length ? { emojis: selected } : {}) };
+}
+
+function scope_(entry) {
+  const group = entry.kind === "plan" ? "plan" : entry.kind === "public_summary" ? "public_summary" : "log";
+  return entry.date + ":" + group;
+}
 
 function publicData_(book) {
   const { xp, points } = scoreJournal(book.entries);
@@ -146,8 +172,16 @@ function publicData_(book) {
     }
     byDate.get(entry.date)[entry.category] += value;
   }
+  const summaries = new Map();
+  for (const entry of book.entries) {
+    if (entry.kind !== "public_summary" || (!entry.notes && !entry.emojis?.length)) continue;
+    const text = entry.notes ? { summary: entry.notes } : {};
+    const moods = entry.emojis?.length ? { emojis: entry.emojis } : {};
+    summaries.set(entry.date, { ...text, ...moods });
+    if (!byDate.has(entry.date)) byDate.set(entry.date, Object.fromEntries(CATEGORIES.map(key => [key, 0])));
+  }
   const daily = [...byDate].sort(([left], [right]) => right.localeCompare(left))
-    .map(([date, xpByCategory]) => ({ date, xpByCategory }));
+    .map(([date, xpByCategory]) => ({ date, xpByCategory, ...summaries.get(date) }));
   const snapshot = {
     version: 1, revision: book.revision, updatedAt: new Date().toISOString(),
     categories, dailyCount: daily.length,
@@ -170,14 +204,31 @@ function publish_(sheet, book) {
   return snapshot.updatedAt;
 }
 
-function result_(sheets, book, publishNow) {
+function readPublicSnapshot_(sheet) {
+  const raw = sheet.getRange("A1").getValue();
+  if (!raw) return {};
+  try {
+    return JSON.parse(raw) || {};
+  } catch {
+    return {};
+  }
+}
+
+function result_(sheets, book, publishNow, repairOnLoad = false) {
+  const sheet = sheets.publicSheet;
   let remote = {};
   let synced = false;
   try {
-    if (publishNow) publish_(sheets.publicSheet, book);
-    const raw = sheets.publicSheet.getRange("A1").getValue();
-    if (raw) remote = JSON.parse(raw);
-    synced = remote.revision === book.revision;
+    remote = readPublicSnapshot_(sheet);
+    synced = remote.version === 1 && remote.revision === book.revision &&
+      Number.isSafeInteger(remote.dailyCount) && remote.dailyCount >= 0 &&
+      sheet.getLastRow() === remote.dailyCount + 1;
+    if (publishNow || (repairOnLoad && !synced && book.revision > 0)) {
+      synced = false;
+      const updatedAt = publish_(sheet, book);
+      remote = { updatedAt };
+      synced = true;
+    }
   } catch (error) {
     console.error(error.message);
   }
@@ -193,12 +244,12 @@ function result_(sheets, book, publishNow) {
 function load() {
   return exclusive_(() => {
     const sheets = sheets_();
-    return result_(sheets, loadBook_(sheets.privateSheet), false);
+    return result_(sheets, loadBook_(sheets.privateSheet), false, true);
   });
 }
 
 function preview(text, confirmedDate) {
-  if (!validDate_(confirmedDate)) throw Error("请先确认加州日期。");
+  if (!validDate_(confirmedDate)) throw Error("请先确认本次记录日期。");
   const incoming = checkImport_(text);
   return exclusive_(() => {
     const sheets = sheets_();
@@ -213,15 +264,21 @@ function preview(text, confirmedDate) {
     const scopes = [...new Set(incoming.entries.map(scope_))].filter(key => old.has(key));
     return {
       revision: book.revision, entries: incoming.entries, scopes: scopes.map(key => ({ key, old: old.get(key) })),
+      hasPublicSummaries: incoming.entries.some(entry => entry.kind === "public_summary"),
       otherDates: [...new Set(incoming.entries.filter(e => e.date !==
         (e.kind === "plan" ? moveDate_(confirmedDate, 1) : confirmedDate)).map(e => e.date))].sort(),
     };
   });
 }
 
-function save(text, confirmedDate, revision, replacements, allowOtherDates) {
-  if (!validDate_(confirmedDate)) throw Error("请先确认加州日期。");
+function save(text, confirmedDate, revision, replacements, allowOtherDates, allowPublicSummaries, publicDraft) {
+  if (!validDate_(confirmedDate)) throw Error("请先确认本次记录日期。");
   const incoming = checkImport_(text);
+  const draft = publicDraft == null ? null : publicSummaryEntry_(confirmedDate, publicDraft.text, publicDraft.emojis);
+  if (draft && !draft.notes && !draft.emojis?.length) throw Error("请填写总结或选择表情，再确认公开。");
+  if (incoming.entries.some(entry => entry.kind === "public_summary") && allowPublicSummaries !== true) {
+    throw Error("请确认是否公开备份中标记为公开的总结。");
+  }
   if (!allowOtherDates && incoming.entries.some(e => e.date !==
       (e.kind === "plan" ? moveDate_(confirmedDate, 1) : confirmedDate))) throw Error("请确认文件中的其他日期。");
   return exclusive_(() => {
@@ -230,12 +287,37 @@ function save(text, confirmedDate, revision, replacements, allowOtherDates) {
     if (book.revision !== revision) throw Error("另一个设备更新了记录。请重新预览再确认。");
     const existing = new Set(book.entries.map(scope_));
     const accepted = incoming.entries.filter(e => !existing.has(scope_(e)) || replacements.includes(scope_(e)));
-    if (!accepted.length) return result_(sheets, book, false);
+    if (!accepted.length && !draft) return result_(sheets, book, false);
     const scopes = new Set(accepted.map(scope_));
     book.entries = [...book.entries.filter(e => !scopes.has(scope_(e))), ...accepted];
+    if (draft) replacePublicSummary_(book, draft);
     if (!book.progress.seed) book.progress = incoming.progress.seed ? incoming.progress : {
       ...normalizeProgress(), seed: Math.floor(Math.random() * 4294967295) + 1,
     };
+    book.revision++;
+    book.updated = new Date().toISOString();
+    writeBook_(sheets.privateSheet, book);
+    return result_(sheets, book, true);
+  });
+}
+
+function replacePublicSummary_(book, entry) {
+  book.entries = book.entries.filter(item => item.kind !== "public_summary" || item.date !== entry.date);
+  if (entry.notes || entry.emojis?.length) book.entries.push(entry);
+}
+
+function savePublicSummary(date, text, revision, emojis) {
+  const entry = publicSummaryEntry_(date, text, emojis);
+  return exclusive_(() => {
+    const sheets = sheets_();
+    const book = loadBook_(sheets.privateSheet);
+    if (book.revision !== revision) throw Error("另一台设备更新了记录。请重新加载后再发布。");
+    const current = book.entries.find(item => item.kind === "public_summary" && item.date === date);
+    if ((current?.notes ?? "") === entry.notes &&
+        JSON.stringify(current?.emojis ?? []) === JSON.stringify(entry.emojis ?? [])) {
+      return result_(sheets, book, true);
+    }
+    replacePublicSummary_(book, entry);
     book.revision++;
     book.updated = new Date().toISOString();
     writeBook_(sheets.privateSheet, book);
