@@ -15,10 +15,12 @@
     #rank{font-size:2rem;color:#f4d399}
     .grid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:12px}
     .buttons{display:flex;gap:7px;align-items:center;flex-wrap:wrap}
-    label{display:block;margin:7px 0}button,input,textarea{font:inherit}
+    label{display:block;margin:7px 0}button,input,textarea,select{font:inherit}
     input,textarea{background:#132922;color:inherit;border:1px solid var(--line);border-radius:10px;padding:8px}
     textarea{width:100%;resize:vertical;min-height:88px}
     button{background:#2f4a3c;color:inherit;border:1px solid var(--line);padding:8px 13px;border-radius:999px;cursor:pointer}
+    .header-tools{display:flex;gap:7px;align-items:center;margin-inline-start:auto}
+    .language-select{min-height:42px;padding:6px 10px;border:1px solid var(--line);border-radius:999px;background:#213b2f;color:inherit}
     button.primary{background:#945238;border-color:#d3a66c;color:#ffebc5}
     button:active:not(:disabled){transform:translateY(2px)}button:disabled{cursor:default;opacity:.52}
     :focus-visible{outline:2px solid #efd189;outline-offset:3px}
@@ -29,19 +31,36 @@
     li,details{padding:8px 10px;background:#f6dcab0f;border-radius:10px;margin:6px 0;overflow-wrap:anywhere}
     li p{margin:5px 0 0;white-space:pre-wrap}
     .meta{display:block;margin-top:3px}
+    .public-summary-form{border-top:1px solid var(--line);padding-top:12px;margin-top:14px}
+    .mood-picker[open]{padding:8px}
+    .mood-picker summary{cursor:pointer}
+    .mood-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(39px,1fr));gap:4px;margin-top:8px}
+    .mood-choice{min-height:37px;padding:3px;font-size:1.2rem;border-radius:8px}
+    .mood-choice[aria-pressed="true"]{background:#b28a3c5e;border-color:#e0bf7f}
+    .mood-selected{min-height:2.1em;font-size:1.08rem;letter-spacing:.13em}
+    .summary-count{font-variant-numeric:tabular-nums;color:var(--muted);white-space:nowrap}
+    .summary-count.over-limit,.summary-result.error{color:#ffbfac}
+    .summary-result{min-height:1.2em;margin:6px 0 0;color:#edd39f;font-size:.84rem}
     dialog{background:#243a2e;color:inherit;border:1px solid #caa46a;border-radius:24px;width:min(340px,calc(100% - 25px));text-align:center;padding:20px}
     dialog::backdrop{background:#0a1613bf}
     .reward-token{font-size:2.5rem;color:#ffe6af;border-radius:17px;background:#87563c;width:73px;height:90px;margin:10px auto;display:grid;place-items:center}
     .reward-token.reveal{animation:reveal .55s ease-out both}
     @keyframes reveal{0%{transform:rotateY(75deg) scale(.65);opacity:.2}55%{filter:brightness(1.6)}100%{transform:none}}
-    @media(max-width:680px){.grid{grid-template-columns:1fr}main{padding-top:13px}}
+    @media(max-width:680px){
+      .grid{grid-template-columns:1fr}
+      main{padding-top:13px}
+      .panel{min-width:0;padding:14px}
+      button{min-height:42px}
+      input,textarea{font-size:16px;max-width:100%}
+      input[type=file]{width:100%}
+    }
     @media(prefers-reduced-motion:reduce){*{animation:none!important}}
     [hidden]{display:none!important}
   </style>
 </head>
 <body>
 <main>
-  <header><div><h1>成长进行时 · 作者区</h1><div class="sub">记录日期与更新时间均为加州时间</div></div><button id="reload" type="button">重新加载</button></header>
+  <header><div><h1>成长进行时 · 作者区</h1><div class="sub">记录日期和更新时间使用 UTC−08:00 / UTC−07:00</div></div><div class="header-tools"><select id="language" class="language-select" aria-label="Language / 语言"><option value="zh">中文</option><option value="en">English</option></select><button id="reload" type="button">重新加载</button></div></header>
   <section class="panel" aria-label="修行存档">
     <div class="stats"><strong id="rank">载入中</strong><span id="points"></span><span id="next"></span></div>
     <div class="buttons"><button id="reward" hidden>系统馈赠</button><button id="trial" hidden>渡劫</button></div>
@@ -51,7 +70,7 @@
     <section class="panel" aria-labelledby="import-title">
       <h2 id="import-title">导入日录</h2>
       <form id="date-form">
-        <label>这次的「今天」是哪一天？（加州时间）<br><input id="date-confirm" type="date" min="1900-01-01" max="9998-12-31" required></label>
+        <label>确认这次的记录日期（UTC−08:00 / UTC−07:00）<br><input id="date-confirm" type="date" min="1900-01-01" max="9998-12-31" required></label>
         <button type="submit" class="primary">确认日期</button>
       </form>
       <div id="import" hidden>
@@ -63,7 +82,10 @@
         <button id="preview">预览导入</button>
         <div id="review" hidden>
           <p id="mismatch" hidden><label><input type="checkbox" id="allow-other"> <span id="mismatch-note"></span></label></p>
+          <p id="summary-import-consent" hidden><label><input type="checkbox" id="allow-public-summaries"> 公开这份文件里已标记为公开的总结</label></p>
           <div id="scopes"></div>
+          <div id="import-summary-slot"></div>
+          <label><input id="include-public-draft" type="checkbox"> 同时公开我填写的总结和所选表情</label>
           <ul id="preview-list"></ul>
           <button id="save" class="primary">保存并更新公开汇总</button>
         </div>
@@ -71,8 +93,28 @@
       <p id="result" role="status"></p>
     </section>
     <section class="panel" aria-labelledby="journal-title">
-      <div class="actions"><h2 id="journal-title">私有日录</h2><label>加州日期 <input id="view-date" type="date"></label></div>
+      <div class="actions"><h2 id="journal-title">私有日录</h2><label>日期 <input id="view-date" type="date"></label></div>
       <div id="summary" class="sub"></div><ul id="entries" class="records"></ul>
+      <div id="public-summary-home">
+        <section id="public-summary-editor" class="public-summary-form" aria-label="公开今日总结和心情">
+          <div class="actions"><label for="public-summary"><strong>今日总结 · 公开</strong></label><output id="summary-count" class="summary-count" for="public-summary">0 / 140</output></div>
+          <p class="sub" id="public-summary-date"></p>
+          <textarea id="public-summary" rows="2" aria-describedby="public-summary-date summary-count" placeholder="写一句想公开分享的近况"></textarea>
+          <details class="mood-picker" id="mood-options">
+            <summary>手选心情表情 · 最多 3 个</summary>
+            <div id="mood-grid" class="mood-grid" role="group" aria-label="选择心情表情"></div>
+          </details>
+          <div class="actions">
+            <span id="mood-selected" class="mood-selected" aria-live="polite">还没选择表情</span>
+            <button id="mood-clear" type="button" hidden>清空表情</button>
+          </div>
+          <div class="buttons" id="summary-publish-actions">
+            <button id="publish-summary" class="primary" type="button" disabled>发布总结与心情</button>
+            <button id="remove-summary" type="button" hidden>撤下公开总结</button>
+          </div>
+          <p id="summary-result" class="summary-result" role="status"></p>
+        </section>
+      </div>
       <h3>明日计划</h3><div id="tomorrow" class="sub"></div><ul id="plans" class="records"></ul>
       <button id="backup">下载私有备份</button>
     </section>
@@ -84,13 +126,230 @@
   <div class="buttons" style="justify-content:center"><button id="reveal" class="primary">揭开封印</button><button id="close-gift">返回</button></div>
 </dialog>
 <script>
+const translations = {
+  "成长进行时": "Life in Progress",
+  "娱乐休闲": "Recreation",
+  "学术与工作": "Study & work",
+  "健康与运动": "Health & fitness",
+  "兴趣与探索": "Hobbies & exploration",
+  "日常生活": "Daily life",
+  "日期": "Date",
+  "今日总结": "Daily recap",
+  "炼气": "Qi Refining",
+  "筑基": "Foundation Building",
+  "结丹": "Core Formation",
+  "元婴": "Nascent Soul",
+  "化神": "Spirit Transformation",
+  "炼虚": "Void Refinement",
+  "合体": "Integration",
+  "大乘": "Great Ascension",
+  "飞升": "Ascension",
+  "人界": "Mortal Realm",
+  "灵界": "Spirit Realm",
+  "仙界": "Immortal Realm",
+  "飞升天劫": "Ascension Trial",
+  "仙劫": "Immortal Trial",
+  "成长进行时 · 作者区": "Life in Progress · Author",
+  "记录日期和更新时间使用 UTC−08:00 / UTC−07:00": "Dates and updates use UTC−08:00 / UTC−07:00.",
+  "重新加载": "Reload",
+  "修行存档": "Cultivation progress",
+  "载入中": "Loading",
+  "系统馈赠": "System gifts",
+  "渡劫": "Face the trial",
+  "重试更新公开页": "Retry public sync",
+  "导入日录": "Import journal",
+  "确认这次的记录日期（UTC−08:00 / UTC−07:00）": "Confirm the date for this import (UTC−08:00 / UTC−07:00)",
+  "确认日期": "Confirm date",
+  "更改日期": "Change date",
+  "复制指令，发给你用的 AI，再上传或粘贴它返回的 JSON。": "Copy the prompt, send it to your AI tool, then upload or paste the JSON it returns.",
+  "复制 AI 指令": "Copy AI prompt",
+  "上传 JSON": "Upload JSON",
+  "可手动复制的 AI 指令": "AI prompt to copy manually",
+  "粘贴 JSON": "Paste JSON",
+  "预览导入": "Preview import",
+  "公开这份文件里已标记为公开的总结": "Publish the recaps marked public in this file",
+  "同时公开我填写的总结和所选表情": "Publish my recap and selected emojis",
+  "保存并更新公开汇总": "Save and update public progress",
+  "私有日录": "Private journal",
+  "公开今日总结和心情": "Public recap and mood",
+  "今日总结 · 公开": "Daily recap · Public",
+  "写一句想公开分享的近况": "Write a short update to share publicly",
+  "手选心情表情 · 最多 3 个": "Choose up to 3 mood emojis",
+  "选择心情表情": "Choose mood emojis",
+  "还没选择表情": "No emojis selected",
+  "清空表情": "Clear emojis",
+  "发布总结与心情": "Publish recap and mood",
+  "撤下公开总结": "Unpublish recap",
+  "明日计划": "Tomorrow's plans",
+  "下载私有备份": "Download private backup",
+  "揭开封印": "Reveal gifts",
+  "返回": "Back",
+  "开心": "Happy",
+  "很开心": "Delighted",
+  "放松": "Relaxed",
+  "满足": "Content",
+  "庆祝": "Celebrating",
+  "有收获": "Made progress",
+  "有劲": "Energized",
+  "专注": "Focused",
+  "有冲劲": "Motivated",
+  "慢慢来": "Taking it slowly",
+  "顺利": "Going smoothly",
+  "兴奋": "Excited",
+  "小忙乱": "A bit hectic",
+  "在思考": "Reflective",
+  "平常": "Neutral",
+  "还不错": "Doing well",
+  "犯困": "Sleepy",
+  "想休息": "Need rest",
+  "松了口气": "Relieved",
+  "有些累": "Tired",
+  "吃力": "Struggling",
+  "复杂": "Mixed feelings",
+  "低落": "Feeling low",
+  "难过": "Sad",
+  "烦恼": "Worried",
+  "不甘心": "Determined",
+  "生气": "Angry",
+  "紧张": "Anxious",
+  "平和": "At peace",
+  "感激": "Grateful",
+  "完成了": "Accomplished",
+  "想歇一会": "Need a break",
+  "值得庆祝": "Worth celebrating",
+  "喜欢": "Love it",
+  "轻松": "At ease",
+  "没电了": "Drained",
+  "请求失败，请重试。": "The request failed. Try again.",
+  "（含计划加成）": " (includes plan bonus)",
+  "计划已完成": "Plan completed",
+  "计划待完成": "Plan pending",
+  "日记": "Journal",
+  "这天还没有记录。": "No entries for this day.",
+  "还没有明日计划。": "No plans for tomorrow yet.",
+  "只公开你确认的这段文字和表情。": "Only the recap and emojis you confirm will be public.",
+  "总结和心情已公开。": "Recap and mood published.",
+  "公开总结和心情已撤下。": "Recap and mood unpublished.",
+  "修改已保存，公开页待同步。请点「重试更新公开页」。": "Changes saved. Select Retry public sync to update the public page.",
+  "尚未发布公开汇总。": "No public progress has been published yet.",
+  "用本批替换这组": "Replace this set with the import",
+  "原有：": "Existing: ",
+  "计划": "Plan",
+  "公开总结": "Public recap",
+  "私有小结": "Private recap",
+  "请先确认记录日期。": "Confirm the date first.",
+  "请分批导入小于 2 MB 的 JSON。": "Import JSON in batches under 2 MB.",
+  "未覆盖已有日期，已保留原来的记录。": "Existing entries were kept.",
+  "已保存，公开页会自动读取新汇总。": "Saved. The public page will pick up the update automatically.",
+  "已保存。请点「重试更新公开页」。": "Saved. Select Retry public sync to update the public page.",
+  "AI 指令已复制。": "AI prompt copied.",
+  "请手动复制已选中的 AI 指令。": "Copy the selected AI prompt manually.",
+  "撤下这一天的公开总结和表情？": "Unpublish the recap and emojis for this day?",
+  "请先在 Apps Script 编辑器运行 initialize。": "Run initialize in the Apps Script editor first.",
+  "私有日录的存档格式有误。": "The private journal archive format is invalid.",
+  "请上传 version 为 1 且含有 entries 的 JSON。": "Upload JSON with version set to 1 and a nonempty entries array.",
+  "每个日期只能导入一条非空公开总结。": "Import at most one nonempty public recap per date.",
+  "计划标题太长。": "The plan title is too long.",
+  "请选择有效的日期。": "Choose a valid date.",
+  "请选择最多三个有效的心情表情。": "Choose up to three valid mood emojis.",
+  "请先确认本次记录日期。": "Confirm the date for this import first.",
+  "请填写总结或选择表情，再确认公开。": "Write a recap or pick an emoji before publishing.",
+  "请确认是否公开备份中标记为公开的总结。": "Confirm whether to publish the recaps marked public in the backup.",
+  "请确认文件中的其他日期。": "Confirm the other dates in this file.",
+  "另一个设备更新了记录。请重新预览再确认。": "Another device updated the journal. Preview the import again.",
+  "另一台设备更新了记录。请重新加载后再发布。": "Another device updated the journal. Reload before publishing.",
+  "另一台设备更新了进度。请重新加载后再试。": "Another device updated your progress. Reload and try again.",
+  "初见灵光": "First Glimmer",
+  "那些看起来很小的开始，也值得记下来。": "Even the smallest beginnings are worth remembering.",
+  "回气丹": "Qi Restoring Pill",
+  "停过一阵还能回来，这一步就已经很有分量。": "Coming back after a pause is a meaningful step on its own.",
+  "藏光符": "Hidden Light Talisman",
+  "有些进展当下看不出来。过段时间回头，就看得见了。": "Some progress only becomes visible when you look back.",
+  "养神茶": "Spirit Restoring Tea",
+  "今天做到这里就很好。也给自己留一点喘气的时间。": "You did enough today. Leave yourself a little time to breathe.",
+  "聚灵石": "Spirit Gathering Stone",
+  "你给在乎的事留出了一点位置。这份心意值得被记住。": "You made room for something you care about. That deserves to be remembered.",
+  "行路笺": "Traveler's Note",
+  "等你下次觉得自己没进展，可以回来看看今天。": "The next time you feel stuck, come back and look at today.",
+  "一盏灯": "A Small Lantern",
+  "有一点进展就能把路照亮一些。": "Even a small step can light more of the path.",
+  "归来印": "Seal of Return",
+  "哪天想再继续，就从那天能做的一小步开始。": "When you're ready to continue, start with one step you can take that day."
+};
+
+const languageControl = document.getElementById("language");
+const storageKey = "life-in-progress-language";
+function savedLanguage() {
+  try { return localStorage.getItem(storageKey) === "en" ? "en" : "zh"; }
+  catch { return "zh"; }
+}
+let language = savedLanguage();
+function t(original, english = translations[original] ?? original) {
+  return language === "en" ? english : original;
+}
+function rankLabel(name) {
+  const tier = /^仙阶 (\d+)$/.exec(name);
+  return tier ? t(name, `Immortal Tier ${tier[1]}`) : t(name);
+}
+const localLabels = [];
+const textWalker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+while (textWalker.nextNode()) {
+  const node = textWalker.currentNode;
+  const source = node.textContent.trim();
+  if (Object.hasOwn(translations, source)) {
+    const original = node.textContent;
+    localLabels.push(() => { node.textContent = original.replace(source, t(source)); });
+  }
+}
+for (const node of document.querySelectorAll("[aria-label], [placeholder]")) {
+  for (const attr of ["aria-label", "placeholder"]) {
+    const original = node.getAttribute(attr);
+    if (original && Object.hasOwn(translations, original)) {
+      localLabels.push(() => node.setAttribute(attr, t(original)));
+    }
+  }
+}
+function applyLanguage() {
+  document.documentElement.lang = language === "en" ? "en" : "zh-CN";
+  document.title = t("成长进行时 · 作者区");
+  languageControl.value = language;
+  localLabels.forEach(update => update());
+}
+function selectLanguage(value) {
+  language = value === "en" ? "en" : "zh";
+  try { localStorage.setItem(storageKey, language); } catch {}
+  applyLanguage();
+}
+
 const $ = id => document.getElementById(id);
 const categories = {recreation:"娱乐休闲",academia:"学术与工作",health:"健康与运动",side_quests:"兴趣与探索",daily_life:"日常生活"};
-const format = new Intl.DateTimeFormat("zh-CN", {timeZone:"America/Los_Angeles",year:"numeric",month:"2-digit",day:"2-digit",
-  hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23",timeZoneName:"short"});
-const aiGuide = "# 成长进行时 · AI 录入指南\n\n把我每天做过的事、当日小结和接下来想做的事整理成 JSON，供我在网站作者区预览并确认。只输出一个 JSON 对象。顶层为 `{\"version\":1,\"entries\":[]}`，每条都有 `kind`、`date`、`title`。日期使用加州时间 `YYYY-MM-DD`。如果「今天」或「明天」的日期不明确，请先问我。\n\n- 已经做了的事用 `kind:\"activity\"`。选一个最贴切的 `category`。这五类分别是 `recreation` 娱乐休闲、`academia` 学术与工作、`health` 健康与运动、`side_quests` 兴趣与探索、`daily_life` 日常生活。\n- 每项活动填写 `effort`、`minutes`、`notes`。默认 `effort:1`，用户明确要求记半分的随手小事用 0.5。明确有意识投入时用 2，明确克服阻力或重新开始时用 3。时长未知用 `null`，已知用 0 到 1440 的整数。正文可留空。\n- 当天有活动时，用一条 `kind:\"summary\"` 写当日小结，`title` 填简短标题，`notes` 写一到两句。可以指出用户明确提到的小进展，不编造感受、结果或困境。额外的日记用 `kind:\"journal\"`。\n- 尚未做、用户希望安排的事项用 `kind:\"plan\"`，`date` 写计划执行日，并给它选一个分类。可以加 `notes`，不填 `effort` 或 `minutes`。只记录用户确实想安排的事项。\n- 如果一项完成的活动对应同一天已保存的一项计划，保留活动自己的标题，另填 `planned_title`，原样填写对应的计划标题。只有确定对应时才填，一项计划只匹配一条活动。导入器会核对计划，自动加 1 XP，AI 不用修改 `effort`。\n- 如果指令末尾带有近期计划，那些计划已经保存。只用它们匹配完成的活动，除非用户明确要改计划，否则不要再输出它们。\n- 如果补录已有日期，用户选择覆盖时会用这一批替换该日的日录或计划。要制作覆盖包，先确认用户提供的是该日对应内容的完整版本。\n- 不猜测未说过的活动、分钟数、感受或私人细节。标题最多 120 字。导入条目仅写入私有日录，不包含作者口令和其他凭据。\n\n## 示例\n\n~~~json\n{\n  \"version\": 1,\n  \"entries\": [\n    {\n      \"kind\": \"activity\",\n      \"date\": \"2026-12-22\",\n      \"title\": \"写了论文里的数据部分\",\n      \"category\": \"academia\",\n      \"effort\": 2,\n      \"minutes\": 25,\n      \"planned_title\": \"推进论文数据部分\",\n      \"notes\": \"\"\n    },\n    {\n      \"kind\": \"summary\",\n      \"date\": \"2026-12-22\",\n      \"title\": \"论文往前走了一小步\",\n      \"notes\": \"用了二十五分钟推进数据部分。\"\n    },\n    {\n      \"kind\": \"plan\",\n      \"date\": \"2026-12-23\",\n      \"title\": \"出门散步\",\n      \"category\": \"health\",\n      \"notes\": \"有空时去附近走一圈。\"\n    }\n  ]\n}\n~~~\n\n上例中的 `planned_title` 只有在当天已保存同名计划时才应出现。\n";
+const dateOptions = {timeZone:"America/Los_Angeles",year:"numeric",month:"2-digit",day:"2-digit",
+  hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"};
+function stamp(value) {
+  const date = new Date(value);
+  return new Intl.DateTimeFormat(t("zh-CN", "en-CA"), dateOptions).format(date) + " " + utcOffset(date);
+}
+const offsetFormat = new Intl.DateTimeFormat("en-US", {timeZone:"America/Los_Angeles",timeZoneName:"longOffset",hour:"2-digit"});
+function utcOffset(instant) {
+  return offsetFormat.formatToParts(instant).find(part => part.type === "timeZoneName").value.replace("GMT-", "UTC−");
+}
+function datedOffset(date) { return utcOffset(new Date(date + "T20:00:00Z")); }
+const aiGuide = "# 成长进行时 · AI 录入指南\n\n把我每天做过的事、当日小结和接下来想做的事整理成 JSON，供我在网站作者区预览并确认。只输出一个 JSON 对象。顶层为 `{\"version\":1,\"entries\":[]}`，每条都有 `kind`、`date`、`title`。日期按我确认的 UTC 偏移和日期填写 `YYYY-MM-DD`。如果「今天」或「明天」的日期不明确，请先问我。\n\n- 已经做了的事用 `kind:\"activity\"`。选一个最贴切的 `category`。这五类分别是 `recreation` 娱乐休闲、`academia` 学术与工作、`health` 健康与运动、`side_quests` 兴趣与探索、`daily_life` 日常生活。\n- 每项活动填写 `effort`、`minutes`、`notes`。默认 `effort:1`，用户明确要求记半分的随手小事用 0.5。明确有意识投入时用 2，明确克服阻力或重新开始时用 3。时长未知用 `null`，已知用 0 到 1440 的整数。正文可留空。\n- 当天有活动时，用一条 `kind:\"summary\"` 写当日小结，`title` 填简短标题，`notes` 写一到两句。可以指出用户明确提到的小进展，不编造感受、结果或困境。额外的日记用 `kind:\"journal\"`。\n- 尚未做、用户希望安排的事项用 `kind:\"plan\"`，`date` 写计划执行日，并给它选一个分类。可以加 `notes`，不填 `effort` 或 `minutes`。只记录用户确实想安排的事项。\n- 如果一项完成的活动对应同一天已保存的一项计划，保留活动自己的标题，另填 `planned_title`，原样填写对应的计划标题。只有确定对应时才填，一项计划只匹配一条活动。导入器会核对计划，自动加 1 XP，AI 不用修改 `effort`。\n- 如果指令末尾带有近期计划，那些计划已经保存。只用它们匹配完成的活动，除非用户明确要改计划，否则不要再输出它们。\n- 如果补录已有日期，用户选择覆盖时会用这一批替换该日的日录或计划。要制作覆盖包，先确认用户提供的是该日对应内容的完整版本。\n- 不猜测未说过的活动、分钟数、感受或私人细节。标题最多 120 字。导入条目仅写入私有日录，不包含作者口令和其他凭据。\n\n## 示例\n\n~~~json\n{\n  \"version\": 1,\n  \"entries\": [\n    {\n      \"kind\": \"activity\",\n      \"date\": \"2026-12-22\",\n      \"title\": \"写了论文里的数据部分\",\n      \"category\": \"academia\",\n      \"effort\": 2,\n      \"minutes\": 25,\n      \"planned_title\": \"推进论文数据部分\",\n      \"notes\": \"\"\n    },\n    {\n      \"kind\": \"summary\",\n      \"date\": \"2026-12-22\",\n      \"title\": \"论文往前走了一小步\",\n      \"notes\": \"用了二十五分钟推进数据部分。\"\n    },\n    {\n      \"kind\": \"plan\",\n      \"date\": \"2026-12-23\",\n      \"title\": \"出门散步\",\n      \"category\": \"health\",\n      \"notes\": \"有空时去附近走一圈。\"\n    }\n  ]\n}\n~~~\n\n上例中的 `planned_title` 只有在当天已保存同名计划时才应出现。\n";
+const aiGuideEnglish = "# Life in Progress · Import prompt\n\nTurn the activities, daily reflection, and future plans I describe into one JSON object for me to review and import. Output JSON only, in the form {\"version\":1,\"entries\":[...]}. Each entry needs kind, date (YYYY-MM-DD), and title (up to 120 characters). Use the dates and UTC offsets I confirm. Ask if any relative date is unclear.\n\n- Completed activities use kind \"activity\" and one category: \"recreation\" for leisure, \"academia\" for study and work, \"health\" for health and fitness, \"side_quests\" for hobbies and exploration, or \"daily_life\" for chores and errands.\n- For each activity provide effort, minutes, and notes. Default effort is 1. Use 0.5 for a small task I explicitly ask to count half, 2 for deliberate effort, and 3 for clearly described persistence or getting started again. Minutes is null if unknown, or an integer from 0 to 1440 if known. Notes may be empty.\n- When the day includes activities, use one \"summary\" entry with a short title and one or two sentences in notes. Use \"journal\" for additional personal notes. Do not invent activities, feelings, results, or personal details.\n- Use \"plan\" for an actual future plan. Include its intended date and category, with optional notes. Omit effort and minutes for plans.\n- An activity that matches a saved plan for the same day may include planned_title with the exact saved title. Match at most one activity to each plan and only when the match is clear. Use the original activity title and effort. The site adds the 1 XP bonus. Do not repeat saved plans unless I request changes.\n- If I choose to overwrite an existing date, the applicable entries for that day are replaced. Confirm I have given you the complete set of entries before preparing an overwrite.\n- Output private journal data only. Leave public recaps and mood emojis for me to enter separately. Never include passwords or other credentials.\n\nExample:\n{\"version\":1,\"entries\":[{\"kind\":\"activity\",\"date\":\"2026-12-22\",\"title\":\"Worked on the paper\",\"category\":\"academia\",\"effort\":2,\"minutes\":25,\"notes\":\"\"},{\"kind\":\"summary\",\"date\":\"2026-12-22\",\"title\":\"Made progress on the paper\",\"notes\":\"I spent 25 minutes on the data section.\"},{\"kind\":\"plan\",\"date\":\"2026-12-23\",\"title\":\"Go for a walk\",\"category\":\"health\",\"notes\":\"\"}]}";
 let state, confirmed, review, busy = false;
 let change = 0;
+const publicSummaryDrafts = new Map();
+const publicSummaryLimit = 140;
+const moodChoices = [
+  ["😊","开心"],["😄","很开心"],["😌","放松"],["🥰","满足"],["🥳","庆祝"],["✨","有收获"],
+  ["💪","有劲"],["🎯","专注"],["🔥","有冲劲"],["🌱","慢慢来"],["😎","顺利"],["🤩","兴奋"],
+  ["😅","小忙乱"],["🤔","在思考"],["😐","平常"],["🙂","还不错"],["🥱","犯困"],["😴","想休息"],
+  ["😮‍💨","松了口气"],["😵‍💫","有些累"],["😓","吃力"],["🥲","复杂"],["😔","低落"],["😢","难过"],
+  ["😣","烦恼"],["😤","不甘心"],["😡","生气"],["😰","紧张"],["🤍","平和"],["🫶","感激"],
+  ["🙌","完成了"],["☕","想歇一会"],["🎉","值得庆祝"],["❤️","喜欢"],["🌤️","轻松"],["🫠","没电了"]
+];
+let editorDate = "";
+let selectedMoods = [];
 
 function call(method, ...args) {
   return new Promise((resolve, reject) => google.script.run.withSuccessHandler(resolve).withFailureHandler(reject)[method](...args));
@@ -99,15 +358,31 @@ function notice(message, error = false) {
   $("result").textContent = message;
   $("result").classList.toggle("error", error);
 }
-function run(action) {
+function errorText(error) {
+  const message = error.message || "请求失败，请重试。";
+  const entry = /^(?:Error: )?第 (\d+) 条(.+)。$/.exec(message);
+  const reasons = {
+    "的类型、日期、标题或正文不合要求": "has an invalid type, date, title, or note",
+    "没有有效分类": "needs a valid category",
+    "的经验或分钟数不合要求": "has invalid XP or minutes",
+  };
+  if (entry && reasons[entry[2]]) return t(message, `Entry ${entry[1]} ${reasons[entry[2]]}.`);
+  if (/公开总结最多 \d+ 个字符/.test(message)) return t(message, "Public recaps are limited to 140 characters.");
+  return t(message.replace(/^Error: /, ""));
+}
+function run(action, reportError = message => notice(message, true)) {
   return async event => {
     event?.preventDefault();
     if (busy) return;
     busy = true;
     const disabled = [...document.querySelectorAll("button:not(:disabled)")];
     disabled.forEach(button => { button.disabled = true; });
-    try { await action(); } catch (error) { notice(error.message || "请求失败，请重试。", true); }
-    finally { busy = false; disabled.forEach(button => { button.disabled = false; }); }
+    try { await action(); } catch (error) { reportError(errorText(error)); }
+    finally {
+      busy = false;
+      disabled.forEach(button => { button.disabled = false; });
+      updatePublicSummaryControls();
+    }
   };
 }
 function line(title, detail, notes) {
@@ -130,32 +405,106 @@ function showJournal() {
   if (!state) return;
   const date = $("view-date").value || state.date;
   const entries = state.entries.filter(entry => entry.date === date);
-  const log = entries.filter(entry => entry.kind !== "summary");
+  const log = entries.filter(entry => entry.kind !== "summary" && entry.kind !== "public_summary");
   const summaries = entries.filter(entry => entry.kind === "summary");
   const activities = entries.filter(entry => entry.kind === "activity");
   $("summary").textContent = summaries.length ? summaries.map(entry => entry.notes).join("　") :
-    `当天 ${activities.length} 项活动，共 ${activities.reduce((sum,e) => sum+e.xp,0)} XP。`;
+    t(
+      `当天 ${activities.length} 项活动，共 ${activities.reduce((sum,e) => sum+e.xp,0)} XP。`,
+      `${activities.length} activities · ${activities.reduce((sum,e) => sum+e.xp,0)} XP`
+    );
   $("entries").replaceChildren(...(log.length ? log.map(entry => line(entry.title,
-    [categories[entry.category], entry.kind === "activity" ? "+"+entry.xp+" XP"+(entry.xp>entry.effort?"（含计划加成）":"") :
-      entry.kind === "plan" ? entry.completed ? "计划已完成" : "计划待完成" : "日记"].filter(Boolean).join(" · "), entry.notes))
-    : [line("这天还没有记录。")]));
-  $("tomorrow").textContent = state.tomorrow+"（加州时间）";
+    [entry.category && t(categories[entry.category]), entry.kind === "activity" ? "+"+entry.xp+" XP"+(entry.xp>entry.effort?t("（含计划加成）"):"") :
+      entry.kind === "plan" ? entry.completed ? t("计划已完成") : t("计划待完成") : t("日记")].filter(Boolean).join(" · "), entry.notes))
+    : [line(t("这天还没有记录。"))]));
+  $("tomorrow").textContent = state.tomorrow+" "+datedOffset(state.tomorrow);
   const plans = state.entries.filter(entry => entry.kind === "plan" && entry.date === state.tomorrow);
-  $("plans").replaceChildren(...(plans.length ? plans.map(entry => line(entry.title, categories[entry.category], entry.notes))
-    : [line("还没有明日计划。")]));
+  $("plans").replaceChildren(...(plans.length ? plans.map(entry => line(entry.title, t(categories[entry.category]), entry.notes))
+    : [line(t("还没有明日计划。"))]));
+  if (!review) setPublicEditor(date, false);
+}
+
+function setPublicEditor(date, inReview) {
+  editorDate = date;
+  const published = state?.entries.find(entry => entry.date === date && entry.kind === "public_summary");
+  const draft = publicSummaryDrafts.get(date);
+  $("public-summary").value = draft?.text ?? published?.notes ?? "";
+  selectedMoods = [...(draft?.emojis ?? published?.emojis ?? [])];
+  $("remove-summary").hidden = !published;
+  $("summary-publish-actions").hidden = inReview;
+  $("public-summary-date").textContent = `${date} ${datedOffset(date)} · ${t("只公开你确认的这段文字和表情。")}`;
+  renderMoodChoices();
+}
+
+function updatePublicSummaryControls() {
+  const count = Array.from($("public-summary").value.trim()).length;
+  $("summary-count").textContent = `${count} / ${publicSummaryLimit}`;
+  $("summary-count").classList.toggle("over-limit", count > publicSummaryLimit);
+  $("publish-summary").disabled = busy || !state || (!count && !selectedMoods.length) || count > publicSummaryLimit;
+}
+
+function renderMoodChoices() {
+  const choices = new Map([...moodChoices, ...selectedMoods.filter(mood => !moodChoices.some(([known]) => known === mood)).map(mood => [mood, mood])]);
+  $("mood-grid").replaceChildren(...[...choices].map(([mood, description]) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "mood-choice";
+    button.textContent = mood;
+    button.title = t(description);
+    button.setAttribute("aria-label", t(description));
+    const picked = selectedMoods.includes(mood);
+    button.setAttribute("aria-pressed", String(picked));
+    button.disabled = !picked && selectedMoods.length >= 3;
+    button.addEventListener("click", () => {
+      if (busy) return;
+      selectedMoods = picked ? selectedMoods.filter(value => value !== mood) : [...selectedMoods, mood];
+      keepSummaryDraft();
+      renderMoodChoices();
+      [...$("mood-grid").children].find(node => node.textContent === mood)?.focus();
+    });
+    return button;
+  }));
+  $("mood-selected").textContent = selectedMoods.length ? selectedMoods.join(" ") : t("还没选择表情");
+  $("mood-clear").hidden = !selectedMoods.length;
+  updatePublicSummaryControls();
+}
+
+function currentPublicDraft() {
+  return { text: $("public-summary").value.trim(), emojis: [...selectedMoods] };
+}
+
+function keepSummaryDraft() {
+  if (editorDate) publicSummaryDrafts.set(editorDate, { text: $("public-summary").value, emojis: [...selectedMoods] });
+  reportSummary("");
+}
+
+function reportSummary(message, error = false) {
+  $("summary-result").textContent = message;
+  $("summary-result").classList.toggle("error", error);
+}
+
+async function writePublicSummary({ text, emojis }) {
+  if (!state || !editorDate) return;
+  const date = editorDate;
+  if (!$("view-date").validity.valid) throw Error("请选择有效的日期。");
+  const data = await call("savePublicSummary", date, text, state.book.revision, emojis);
+  publicSummaryDrafts.delete(date);
+  show(data);
+  reportSummary(data.synced ? (text || emojis.length ? t("总结和心情已公开。") : t("公开总结和心情已撤下。")) :
+    t("修改已保存，公开页待同步。请点「重试更新公开页」。"));
 }
 function show(data) {
   state = data;
-  $("rank").textContent = data.realm.name;
-  $("points").textContent = `修为 ${data.realm.xp} XP`;
-  $("next").textContent = data.realm.ready ? data.realm.next+"已至" : `距${data.realm.next}还需 ${Math.max(0,data.realm.target-data.realm.xp)} XP`;
+  $("rank").textContent = rankLabel(data.realm.name);
+  $("points").textContent = t(`修为 ${data.realm.xp} XP`, `${data.realm.xp} XP`);
+  $("next").textContent = data.realm.ready ? t(data.realm.next+"已至", `Ready for ${rankLabel(data.realm.next)}`) : t(`距${data.realm.next}还需 ${Math.max(0,data.realm.target-data.realm.xp)} XP`, `${Math.max(0,data.realm.target-data.realm.xp)} XP to ${rankLabel(data.realm.next)}`);
   $("reward").hidden = !data.realm.rewards.newCount;
-  $("reward").textContent = `系统馈赠 · ${data.realm.rewards.newCount} 份`;
+  $("reward").textContent = t(`系统馈赠 · ${data.realm.rewards.newCount} 份`, `System gifts · ${data.realm.rewards.newCount}`);
   $("trial").hidden = !data.realm.ready;
   $("sync-state").textContent = data.synced
-    ? `公开汇总已更新：${format.format(new Date(data.publicAt))}（加州时间）`
-    : data.book.revision ? `私有日录已保存，公开页待同步。${data.publicAt ? " 上次公开更新："+format.format(new Date(data.publicAt))+"（加州时间）" : ""}`
-    : "尚未发布公开汇总。";
+    ? t("公开汇总已更新：", "Public progress updated: ") + stamp(data.publicAt)
+    : data.book.revision ? t("私有日录已保存，公开页待同步。", "Private journal saved. Public sync pending.") + (data.publicAt ? t(" 上次公开更新：", " Last public update: ") + stamp(data.publicAt) : "")
+    : t("尚未发布公开汇总。");
   $("retry").hidden = data.synced;
   if (!$("date-confirm").value) $("date-confirm").value = data.date;
   if (!$("view-date").value) $("view-date").value = data.date;
@@ -163,33 +512,49 @@ function show(data) {
 }
 function clearReview() {
   change++;
+  const wasReview = Boolean(review);
   review = null;
   $("review").hidden = true;
+  $("include-public-draft").checked = false;
+  if (wasReview && state) {
+    $("public-summary-home").append($("public-summary-editor"));
+    setPublicEditor($("view-date").value || state.date, false);
+  }
 }
-function renderReview(data) {
+function renderReview(data, keepChoices = false) {
+  const marked = keepChoices ? new Set([...$("scopes").querySelectorAll("input:checked")].map(box => box.value)) : new Set();
+  if (!keepChoices) {
+    $("include-public-draft").checked = false;
+    $("allow-other").checked = false;
+    $("allow-public-summaries").checked = false;
+  }
   review = data;
+  $("import-summary-slot").append($("public-summary-editor"));
+  setPublicEditor(confirmed, true);
   $("mismatch").hidden = !data.otherDates.length;
-  $("allow-other").checked = false;
-  $("mismatch-note").textContent = `确认按文件里的其他加州日期导入：${data.otherDates.join("、")}`;
+  $("summary-import-consent").hidden = !data.hasPublicSummaries;
+  $("mismatch-note").textContent = t(`确认按文件里的其他日期导入：${data.otherDates.join("、")}`, `Import entries for these other dates: ${data.otherDates.join(", ")}`);
   $("scopes").replaceChildren(...data.scopes.map(scope => {
     const details = document.createElement("details");
     details.open = true;
     const summary = document.createElement("summary");
     const [date, kind] = scope.key.split(":");
-    summary.textContent = date + (kind === "plan" ? " 的计划" : " 的日录") + "已有存档";
+    const scopeName = kind === "plan" ? t("计划") : kind === "public_summary" ? t("公开总结") : t("日录", "journal");
+    summary.textContent = t(`${date} 的${scopeName}已有存档`, `Existing ${scopeName.toLowerCase()} for ${date}`);
     const label = document.createElement("label");
     const box = document.createElement("input");
     box.type = "checkbox";
     box.value = scope.key;
-    label.append(box, " 用本批替换这组");
-    details.append(summary, label, line("原有：" + scope.old.join("、")));
+    box.checked = marked.has(scope.key);
+    label.append(box, " " + t("用本批替换这组"));
+    details.append(summary, label, line(t("原有：") + scope.old.join(t("、", ", "))));
     return details;
   }));
   $("preview-list").replaceChildren(...data.entries.slice(0,30).map(entry => line(entry.title,
-    [entry.date, categories[entry.category], entry.kind === "activity" ? entry.effort+" XP" :
-      entry.kind === "plan" ? "计划" : entry.kind === "summary" ? "小结" : "日记"].filter(Boolean).join(" · "))));
+    [entry.date, entry.category && t(categories[entry.category]), entry.kind === "activity" ? entry.effort+" XP" :
+      entry.kind === "plan" ? t("计划") : entry.kind === "public_summary" ? t("公开总结") : entry.kind === "summary" ? t("私有小结") : t("日记")].filter(Boolean).join(" · "))));
   $("review").hidden = false;
-  notice(`预览 ${data.entries.length} 条；有重叠的日期默认保留旧版。`);
+  notice(t(`预览 ${data.entries.length} 条；有重叠的日期默认保留旧版。`, `${data.entries.length} entries to review. Existing entries are kept by default.`));
 }
 $("date-form").addEventListener("submit", event => {
   event.preventDefault();
@@ -197,7 +562,7 @@ $("date-form").addEventListener("submit", event => {
   if (!confirmed) return;
   $("date-form").hidden = true;
   $("import").hidden = false;
-  $("date-label").textContent = `已确认 ${confirmed}（加州时间）`;
+  $("date-label").textContent = t(`已确认 ${confirmed} ${datedOffset(confirmed)}`, `Confirmed: ${confirmed} ${datedOffset(confirmed)}`);
   clearReview();
 });
 $("change-date").onclick = () => {
@@ -209,7 +574,7 @@ $("change-date").onclick = () => {
 };
 $("text").oninput = clearReview;
 async function loadPreview() {
-  if (!confirmed) throw Error("请先确认加州日期。");
+  if (!confirmed) throw Error("请先确认记录日期。");
   const current = ++change;
   const data = await call("preview", $("text").value, confirmed);
   if (current === change) renderReview(data);
@@ -228,7 +593,10 @@ $("save").onclick = run(async () => {
   const scope = [...$("scopes").querySelectorAll("input:checked")].map(input => input.value);
   const before = review.revision;
   const date = confirmed;
-  const data = await call("save", $("text").value, date, before, scope, $("allow-other").checked);
+  const publicDraft = $("include-public-draft").checked ? currentPublicDraft() : null;
+  const data = await call("save", $("text").value, date, before, scope, $("allow-other").checked,
+    $("allow-public-summaries").checked, publicDraft);
+  if (publicDraft) publicSummaryDrafts.delete(date);
   if (data.book.revision !== before) {
     $("view-date").value = date;
     $("text").value = "";
@@ -241,8 +609,8 @@ $("save").onclick = run(async () => {
     $("date-confirm").value = data.date;
   }
   clearReview();
-  notice(data.book.revision === before ? "未覆盖已有日期，已保留原来的记录。" :
-    data.synced ? "已保存，公开页会自动读取新汇总。" : "已保存。请点「重试更新公开页」。");
+  notice(data.book.revision === before ? t("未覆盖已有日期，已保留原来的记录。") :
+    data.synced ? t("已保存，公开页会自动读取新汇总。") : t("已保存。请点「重试更新公开页」。"));
 });
 $("copy-guide").onclick = run(async () => {
   const tomorrow = new Date(confirmed + "T00:00:00Z");
@@ -250,18 +618,39 @@ $("copy-guide").onclick = run(async () => {
   const next = tomorrow.toISOString().slice(0,10);
   const plans = state.entries.filter(e => e.kind === "plan" && e.date === confirmed)
     .map(e => e.title).join("、");
-  const prompt = `我确认今天是 ${confirmed}，明天是 ${next}，均为加州时间。\n${plans ? "今天已保存的计划标题："+plans+"。请只用于匹配。\n" : ""}\n`+aiGuide;
-  try { await navigator.clipboard.writeText(prompt); $("guide-fallback").hidden = true; notice("AI 指令已复制。"); }
+  const prompt = language === "en"
+    ? `Confirmed date: ${confirmed} ${datedOffset(confirmed)}. Tomorrow: ${next} ${datedOffset(next)}.\n${plans ? "Saved plans for today, for matching only: " + plans + "\n" : ""}\n` + aiGuideEnglish
+    : `我确认今天是 ${confirmed}，明天是 ${next}，分别为 ${datedOffset(confirmed)} 与 ${datedOffset(next)}。\n${plans ? "今天已保存的计划标题："+plans+"。请只用于匹配。\n" : ""}\n`+aiGuide;
+  try { await navigator.clipboard.writeText(prompt); $("guide-fallback").hidden = true; notice(t("AI 指令已复制。")); }
   catch {
     $("guide-fallback").value = prompt;
     $("guide-fallback").hidden = false;
     $("guide-fallback").select();
-    notice("请手动复制已选中的 AI 指令。");
+    notice(t("请手动复制已选中的 AI 指令。"));
   }
 });
 $("reload").onclick = run(async () => { clearReview(); show(await call("load")); });
 $("retry").onclick = run(async () => show(await call("syncPublic")));
-$("view-date").onchange = showJournal;
+$("view-date").onchange = () => {
+  reportSummary("");
+  showJournal();
+};
+$("public-summary").oninput = () => {
+  keepSummaryDraft();
+  updatePublicSummaryControls();
+};
+$("mood-clear").onclick = () => {
+  selectedMoods = [];
+  keepSummaryDraft();
+  renderMoodChoices();
+};
+$("publish-summary").onclick = run(async () => {
+  const draft = currentPublicDraft();
+  if (draft.text || draft.emojis.length) await writePublicSummary(draft);
+}, message => reportSummary(message, true));
+$("remove-summary").onclick = run(async () => {
+  if (window.confirm(t("撤下这一天的公开总结和表情？"))) await writePublicSummary({ text: "", emojis: [] });
+}, message => reportSummary(message, true));
 $("backup").onclick = run(() => {
   const file = new Blob([JSON.stringify({version:1,entries:state.book.entries,progress:state.book.progress}, null,2)],{type:"application/json"});
   const url = URL.createObjectURL(file);
@@ -277,7 +666,7 @@ $("trial").onclick = run(async () => show(await call("cultivationAction","trial"
 $("reward").onclick = run(() => {
   $("gift-token").textContent = "封";
   $("gift-token").classList.remove("reveal");
-  $("gift-message").textContent = `${state.realm.rewards.newCount} 份馈赠已自动入账。`;
+  $("gift-message").textContent = t(`${state.realm.rewards.newCount} 份馈赠已自动入账。`, `Gifts already added to your XP: ${state.realm.rewards.newCount}.`);
   $("reveal").hidden = false;
   $("gift-dialog").showModal();
 });
@@ -288,7 +677,7 @@ $("reveal").onclick = run(async () => {
   show(updated);
   $("gift-token").textContent = latest.title.at(-1);
   $("gift-token").classList.add("reveal");
-  $("gift-message").textContent = `${latest.title} · +${rewards.newXp} XP　${latest.message}`;
+  $("gift-message").textContent = `${t(latest.title)} · +${rewards.newXp} XP · ${t(latest.message)}`;
   $("reveal").hidden = true;
 });
 $("close-gift").onclick = () => $("gift-dialog").close();
@@ -297,6 +686,28 @@ window.addEventListener("focus", () => {
     call("load").then(data => { if (!busy && !review && (!state || data.book.revision>=state.book.revision)) show(data); }).catch(() => {});
   }
 });
+function renderLanguage() {
+  notice("");
+  reportSummary("");
+  if (confirmed) $("date-label").textContent =
+    t(`已确认 ${confirmed} ${datedOffset(confirmed)}`, `Confirmed: ${confirmed} ${datedOffset(confirmed)}`);
+  if (state) show(state);
+  if (review) renderReview(review, true);
+}
+applyLanguage();
+languageControl.addEventListener("change", () => {
+  selectLanguage(languageControl.value);
+  renderLanguage();
+});
+try {
+  google.script.url.getLocation(location => {
+    const value = location.parameter.lang;
+    if (value === "zh" || value === "en") {
+      selectLanguage(value);
+      renderLanguage();
+    }
+  });
+} catch {}
 void run(async () => show(await call("load")))();
 </script>
 </body>
