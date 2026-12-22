@@ -31,11 +31,24 @@
 .growth-filters button { border:0; padding:6px 10px; background:transparent; color:#cfc6af; border-radius:999px; white-space:nowrap; font:inherit; font-size:.78rem; cursor:pointer; }
 .growth-filters button[aria-pressed="true"] { background:#496755; color:#fff0ca; }
 .growth-empty { padding:14px 0 1px; color:#ded0b2; font-size:.9rem; }
-.daily-bars { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:6px; min-height:114px; margin:14px 0; }
+'.growth-toolbar { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; margin-top:13px; }
+.range-xp { color:#f1d69c; margin:0; font-variant-numeric:tabular-nums; }
+.range-custom { display:flex; flex-wrap:wrap; align-items:end; gap:8px; margin-top:10px; padding:10px; border:1px solid #bca37140; border-radius:12px; }
+.range-custom[hidden] { display:none; }
+.range-custom label { display:grid; gap:4px; min-width:0; font-size:.78rem; }
+.range-custom input,.range-custom button { min-height:38px; border-radius:8px; border:1px solid #cbb38360; background:#162a23; color:#f3e7cf; font:inherit; padding:5px 8px; color-scheme:dark; }
+.range-custom button { cursor:pointer; }
+.range-error { flex-basis:100%; color:#ffd0b9; }
+.growth-chart { overflow:auto; margin:10px 0; }
+.daily-bars { display:grid; grid-template-columns:repeat(var(--bar-count,1),minmax(48px,1fr)); gap:6px; min-height:102px; }
+@media(max-width:760px) {
+  .growth-toolbar .date-filters { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .range-custom input { font-size:16px; }
+}
 .day-bar { border-radius:11px; min-width:0; padding:7px 2px; background:#0f241d66; display:grid; align-items:end; justify-items:center; grid-template-rows:1em 54px 1em; gap:4px; }
 .day-bar strong,.day-bar span:last-child { font-size:.72rem; color:#e6d4ae; white-space:nowrap; }
 .day-bar-track { display:flex; align-items:end; justify-content:center; height:100%; width:100%; }
-.day-bar-fill { display:block; min-height:2px; width:clamp(10px,4vw,27px); border-radius:5px 5px 2px 2px; background:linear-gradient(#ecd692,#7c996e); }
+.day-bar-fill { display:block; width:clamp(10px,4vw,27px); border-radius:5px 5px 2px 2px; background:linear-gradient(#ecd692,#7c996e); }
 .growth-table-scroll { overflow:auto; border:1px solid #bca37129; border-radius:13px; }
 .growth-table { border-collapse:collapse; width:100%; min-width:570px; font-size:.85rem; }
 .growth-table th,.growth-table td { padding:10px 8px; text-align:right; white-space:nowrap; border-bottom:1px solid #b9a47b26; }
@@ -209,7 +222,7 @@
     </section>
     <section id="progress" class="game-panel growth-panel" hidden aria-labelledby="progress-title">
       <div class="growth-heading">
-        <div><h2 id="progress-title">成长地图</h2><p>按天查看每一类获得的 XP</p></div>
+        <div><h2 id="progress-title">成长地图</h2><p>按日期范围查看每一类获得的 XP</p></div>
         <span id="public-total" class="growth-badge"></span>
       </div>
       <section aria-labelledby="skill-title">
@@ -218,20 +231,37 @@
       </section>
       <section class="growth-box" aria-labelledby="daily-title">
         <div class="growth-box-heading">
-          <div><h3 id="daily-title" tabindex="-1">每日修行</h3><p id="daily-range" class="growth-subtle"></p></div>
-          <div class="growth-filters" aria-label="每日记录范围">
-            <button id="range-week" type="button" aria-pressed="true">近 7 天</button>
-            <button id="range-month" type="button" aria-pressed="false">近 30 天</button>
+          <div><h3 id="daily-title" tabindex="-1">修行记录</h3><p id="daily-range" class="growth-subtle"></p></div>
+          <p class="range-xp" id="range-xp" hidden></p>
+        </div>
+        <div class="growth-toolbar">
+          <div class="growth-filters date-filters" role="group" aria-label="日期范围">
+            <button id="range-today" type="button" aria-pressed="false">今天</button>
+            <button id="range-week" type="button" aria-pressed="true">过去 7 天</button>
+            <button id="range-month" type="button" aria-pressed="false">过去 30 天</button>
             <button id="range-all" type="button" aria-pressed="false">全部</button>
+            <button id="range-custom" type="button" aria-controls="custom-range" aria-expanded="false" aria-pressed="false">自选日期</button>
+          </div>
+          <div class="growth-filters interval-filters" role="group" aria-label="汇总方式">
+            <button id="interval-day" type="button" aria-pressed="true">按日</button>
+            <button id="interval-month" type="button" aria-pressed="false">按月</button>
+            <button id="interval-year" type="button" aria-pressed="false">按年</button>
           </div>
         </div>
+        <form class="range-custom" id="custom-range" hidden>
+          <label>开始日期 <input type="date" id="range-start" min="1900-01-01" max="9998-12-31" required></label>
+          <label>结束日期 <input type="date" id="range-end" min="1900-01-01" max="9998-12-31" required></label>
+          <button type="submit">应用</button>
+          <p class="growth-subtle range-error" id="range-error" role="alert" hidden>结束日期须在开始日期当天或之后。</p>
+        </form>
         <p id="daily-status" class="growth-empty" role="status">正在读取每日汇总…</p>
         <div id="daily-data" hidden>
-          <p class="growth-subtle">最后 7 个日历日 · 每日总 XP</p>
-          <div id="daily-bars" class="daily-bars" role="img"></div>
+          <div class="growth-chart" tabindex="0" role="region" aria-label="经验趋势图">
+            <div id="daily-bars" class="daily-bars" role="img"></div>
+          </div>
           <div class="growth-table-scroll" tabindex="0" role="region" aria-label="各日期分类经验表">
             <table class="growth-table" role="table">
-              <caption class="visually-hidden">按日期列出的五类经验，单位为 XP</caption>
+              <caption class="visually-hidden">所选范围的五类经验，单位为 XP</caption>
               <thead role="rowgroup"><tr id="daily-head" role="row"></tr></thead>
               <tbody id="daily-rows" role="rowgroup"></tbody>
             </table>
@@ -308,17 +338,31 @@ const translations = {
   "境界": "Realms",
   "飞升前的境界": "Realms before ascension",
   "成长地图": "Growth Map",
-  "按天查看每一类获得的 XP": "See how much XP each category earned each day.",
+  "按日期范围查看每一类获得的 XP": "See how much XP each category earned over a date range.",
   "五类累计": "Category totals",
-  "每日修行": "Daily progress",
-  "每日记录范围": "Date range",
-  "近 7 天": "7 days",
-  "近 30 天": "30 days",
+  "修行记录": "Cultivation history",
+  "日期范围": "Date range",
+  "今天": "Today",
+  "过去 7 天": "Last 7 days",
+  "过去 30 天": "Last 30 days",
+  "自选日期": "Custom dates",
+  "汇总方式": "Group by",
+  "按日": "Daily",
+  "按月": "Monthly",
+  "按年": "Yearly",
+  "开始日期": "Start date",
+  "结束日期": "End date",
+  "应用": "Apply",
+  "结束日期须在开始日期当天或之后。": "The end date must be on or after the start date.",
+  "经验趋势图": "XP chart",
+  "查看每日": "View days",
+  "所选日期没有已公开的记录。": "No public records for the selected dates.",
+  "明细": "Details",
   "全部": "All",
   "正在读取每日汇总…": "Loading daily progress…",
   "最后 7 个日历日 · 每日总 XP": "Total XP over the last 7 calendar days",
   "各日期分类经验表": "Daily XP by category",
-  "按日期列出的五类经验，单位为 XP": "Daily experience across five categories, measured in XP",
+  "所选范围的五类经验，单位为 XP": "Experience across five categories in the selected date range, measured in XP",
   "一点点累积，点亮生活的五个方向。": "Small steps across five areas of life.",
   "经验怎么算": "How XP works",
   "日常活动": "Daily activities",
@@ -556,8 +600,14 @@ function categoryDot(color) {
   return dot;
 }
 
-const ranges = { week: 7, month: 30, all: null };
+const ranges = { today: 1, week: 7, month: 30, all: null };
+const intervals = { day: 10, month: 7, year: 4 };
+const dateKeyFormat = new Intl.DateTimeFormat("en", {
+  timeZone: "America/Los_Angeles", year: "numeric", month: "2-digit", day: "2-digit",
+});
 let activeRange = "week";
+let activeInterval = "day";
+let customRange;
 let dailyData = null;
 const summaryDialog = $("summary-dialog");
 let summaryOpener;
@@ -618,74 +668,160 @@ function readDaily(values, snapshot) {
   }).sort((a, b) => b.date.localeCompare(a.date));
 }
 
-function renderDaily() {
-  const status = $("daily-status");
-  const box = $("daily-data");
-  const records = dailyData;
-  for (const range of Object.keys(ranges)) {
-    $("range-" + range).setAttribute("aria-pressed", String(range === activeRange));
+function todayKey(instant = new Date()) {
+  const parts = Object.fromEntries(dateKeyFormat.formatToParts(instant).map(({ type, value }) => [type, value]));
+  return `${parts.year}-${parts.month}-${parts.day}`;
+}
+
+function selectedRange(records, today = todayKey()) {
+  if (activeRange === "custom") return customRange;
+  const days = ranges[activeRange];
+  if (days) return { start: moveDate(today, 1 - days), end: today };
+  return { start: records?.at(-1)?.date ?? today, end: records?.[0]?.date ?? today };
+}
+
+function summarizePeriods(days, interval) {
+  if (interval === "day") return days;
+  const groups = new Map();
+  for (const day of days) {
+    const date = day.date.slice(0, intervals[interval]);
+    if (!groups.has(date)) {
+      groups.set(date, { date, total: 0,
+        xpByCategory: Object.fromEntries(Object.keys(categories).map(key => [key, 0])) });
+    }
+    const group = groups.get(date);
+    group.total += day.total;
+    for (const key of Object.keys(categories)) group.xpByCategory[key] += day.xpByCategory[key];
   }
-  if (!records?.length) {
-    status.hidden = false;
-    box.hidden = true;
-    $("daily-range").textContent = "";
-    status.textContent = records === null ? t("尚未同步每日 XP。请在作者页点「同步公开每日汇总」。") : t("还没有已同步的每日 XP。");
-    return;
-  }
-  const end = records[0].date;
-  const start = ranges[activeRange] ? moveDate(end, 1 - ranges[activeRange]) : records.at(-1).date;
-  const startOffset = datedOffset(start);
-  const endOffset = datedOffset(end);
-  $("daily-range").textContent = startOffset === endOffset
-    ? t(`${start} 至 ${end} · ${endOffset}`, `${start} to ${end} · ${endOffset}`)
-    : t(`${start} ${startOffset} 至 ${end} ${endOffset}`, `${start} ${startOffset} to ${end} ${endOffset}`);
-  const shown = records.filter(day => day.date >= start);
-  const bars = Array.from({ length: 7 }, (_, index) => {
-    const date = moveDate(end, index - 6);
-    return { date, total: records.find(item => item.date === date)?.total ?? 0 };
-  });
-  const max = Math.max(1, ...bars.map(day => day.total));
-  $("daily-bars").setAttribute("aria-label", t("最后七天的每日总经验：", "Total XP over the last seven days: ") +
-    bars.map(day => t(`${day.date} 为 ${day.total} XP`, `${day.date}: ${day.total} XP`)).join("，"));
-  $("daily-bars").replaceChildren(...bars.map(({ date, total }) => {
+  return [...groups.values()];
+}
+
+function renderBars(rows, start, end) {
+  const periods = [...rows].reverse();
+  const dayCount = 1 + (Date.parse(end) - Date.parse(start)) / 86400000;
+  const observed = new Map(rows.map(row => [row.date, row.total]));
+  const bars = activeInterval === "day" && dayCount <= 31
+    ? Array.from({ length: dayCount }, (_, index) => {
+      const date = moveDate(start, index);
+      return { date, total: observed.get(date) ?? 0 };
+    }) : periods;
+  const chart = $("daily-bars");
+  chart.style.setProperty("--bar-count", bars.length);
+  chart.setAttribute("aria-label", t("所选日期范围的总经验", "Total XP in the selected date range"));
+  const max = bars.reduce((peak, bar) => Math.max(peak, bar.total), 1);
+  chart.replaceChildren(...bars.map(({ date, total }) => {
     const bar = element("div", undefined, "day-bar");
+    bar.title = `${date} · ${total} XP`;
     bar.setAttribute("aria-hidden", "true");
     const track = element("span", undefined, "day-bar-track");
     const fill = element("span", undefined, "day-bar-fill");
     fill.style.height = total / max * 100 + "%";
     track.append(fill);
-    bar.append(element("strong", String(total)), track, element("span", date.slice(5).replace("-", "/")));
+    const label = activeInterval === "day" ? date.slice(5).replace("-", "/") : date;
+    bar.append(element("strong", String(total)), track, element("span", label));
     return bar;
   }));
-  $("daily-rows").replaceChildren(...shown.map(({ date, xpByCategory, total, summary, emojis }) => {
+}
+
+function periodBounds(period, interval) {
+  const start = interval === "month" ? period + "-01" : period + "-01-01";
+  const following = new Date(start + "T00:00:00Z");
+  if (interval === "month") following.setUTCMonth(following.getUTCMonth() + 1);
+  else following.setUTCFullYear(following.getUTCFullYear() + 1);
+  return { start, end: moveDate(following.toISOString().slice(0, 10), -1) };
+}
+
+function showCustomRange() {
+  const { start, end } = selectedRange(dailyData);
+  $("range-start").value = start;
+  $("range-end").value = end;
+  $("range-error").hidden = true;
+  $("custom-range").hidden = false;
+  $("range-custom").setAttribute("aria-expanded", "true");
+  $("range-start").focus();
+}
+
+function applyRange(start, end) {
+  activeRange = "custom";
+  customRange = { start, end };
+  $("range-start").value = start;
+  $("range-end").value = end;
+  $("custom-range").hidden = true;
+  $("range-custom").setAttribute("aria-expanded", "false");
+  renderDaily();
+}
+
+function renderDaily() {
+  const status = $("daily-status");
+  const box = $("daily-data");
+  const records = dailyData;
+  for (const range of [...Object.keys(ranges), "custom"]) {
+    $("range-" + range).setAttribute("aria-pressed", String(range === activeRange));
+  }
+  for (const interval of Object.keys(intervals)) {
+    $("interval-" + interval).setAttribute("aria-pressed", String(interval === activeInterval));
+  }
+  const { start, end } = selectedRange(records);
+  const startOffset = datedOffset(start);
+  const endOffset = datedOffset(end);
+  $("daily-range").textContent = start === end ? `${end} · ${endOffset}` : startOffset === endOffset
+    ? t(`${start} 至 ${end} · ${endOffset}`, `${start} to ${end} · ${endOffset}`)
+    : t(`${start} ${startOffset} 至 ${end} ${endOffset}`, `${start} ${startOffset} to ${end} ${endOffset}`);
+  const shown = records?.filter(day => day.date >= start && day.date <= end) ?? [];
+  $("range-xp").hidden = !shown.length;
+  $("range-xp").textContent = t("区间合计", "Range total") + " · " +
+    shown.reduce((sum, row) => sum + row.total, 0) + " XP";
+  if (!shown.length) {
+    status.hidden = false;
+    box.hidden = true;
+    status.textContent = records === null ? t("尚未同步每日 XP。请在作者页点「同步公开每日汇总」。") :
+      records.length ? t("所选日期没有已公开的记录。") : t("还没有已同步的每日 XP。");
+    return;
+  }
+  const grouped = activeInterval !== "day";
+  const rows = summarizePeriods(shown, activeInterval);
+  const finalLabel = grouped ? "明细" : "今日总结";
+  const finalHeading = $("daily-head").lastElementChild;
+  if (finalHeading) finalHeading.textContent = t(finalLabel);
+  renderBars(rows, start, end);
+  $("daily-rows").replaceChildren(...rows.map(({ date, xpByCategory, total, summary, emojis }) => {
     const row = element("tr");
     row.setAttribute("role", "row");
     const day = element("th", date);
     day.scope = "row";
     day.setAttribute("role", "rowheader");
     row.append(day);
-    function cell(label, text, className) {
-      const td = element("td", text, className);
+    for (const [key, [label]] of Object.entries(categories)) {
+      const value = xpByCategory[key];
+      const td = element("td", String(value), value === 0 ? "daily-number xp-zero" : "daily-number");
       td.setAttribute("role", "cell");
       td.dataset.label = t(label);
       row.append(td);
     }
-    for (const [key, [label]] of Object.entries(categories)) {
-      const value = xpByCategory[key];
-      cell(label, String(value), value === 0 ? "daily-number xp-zero" : "daily-number");
-    }
-    cell("合计", `${total} XP`, "daily-total");
-    const hasSummary = Boolean(summary || emojis.length);
-    const note = element("td", hasSummary ? undefined : "—", hasSummary ? "daily-note" : "daily-note xp-zero");
+    const totalCell = element("td", `${total} XP`, "daily-total");
+    totalCell.setAttribute("role", "cell");
+    totalCell.dataset.label = t("合计");
+    row.append(totalCell);
+    const hasDetails = Boolean(grouped || summary || emojis?.length);
+    const note = element("td", hasDetails ? undefined : "—", hasDetails ? "daily-note" : "daily-note xp-zero");
     note.setAttribute("role", "cell");
-    note.dataset.label = t("今日总结");
-    if (hasSummary) {
-      const button = element("button", t("查看总结"), "summary-open");
+    note.dataset.label = t(finalLabel);
+    if (hasDetails) {
+      const button = element("button", t(grouped ? "查看每日" : "查看总结"), "summary-open");
       button.type = "button";
-      button.setAttribute("aria-label", t(`查看 ${date} 的总结`, `View recap for ${date}`));
-      button.addEventListener("click", () => openDailySummary(date, summary, emojis, button));
+      button.setAttribute("aria-label", grouped
+        ? t(`查看 ${date} 每日记录`, `View daily records for ${date}`)
+        : t(`查看 ${date} 的总结`, `View recap for ${date}`));
+      button.addEventListener("click", () => {
+        if (grouped) {
+          const period = periodBounds(date, activeInterval);
+          activeInterval = "day";
+          applyRange(period.start > start ? period.start : start, period.end < end ? period.end : end);
+          $("daily-title").focus();
+        } else openDailySummary(date, summary, emojis, button);
+      });
       note.append(button);
-      if (emojis.length) note.append(element("span", emojis.join(" "), "daily-mood"));
+      if (emojis?.length) note.append(element("span", emojis.join(" "), "daily-mood"));
     }
     row.append(note);
     return row;
@@ -697,9 +833,35 @@ function renderDaily() {
 for (const range of Object.keys(ranges)) {
   $("range-" + range).addEventListener("click", () => {
     activeRange = range;
+    $("custom-range").hidden = true;
+    $("range-custom").setAttribute("aria-expanded", "false");
     renderDaily();
   });
 }
+for (const interval of Object.keys(intervals)) {
+  $("interval-" + interval).addEventListener("click", () => {
+    activeInterval = interval;
+    renderDaily();
+  });
+}
+$("range-custom").addEventListener("click", () => {
+  if ($("custom-range").hidden) showCustomRange();
+  else {
+    $("custom-range").hidden = true;
+    $("range-custom").setAttribute("aria-expanded", "false");
+  }
+});
+$("custom-range").addEventListener("submit", event => {
+  event.preventDefault();
+  const start = $("range-start").value;
+  const end = $("range-end").value;
+  const valid = dateExists(start) && dateExists(end) && start <= end;
+  $("range-error").hidden = valid;
+  if (valid) {
+    applyRange(start, end);
+    $("range-custom").focus();
+  }
+});
 
 function validSnapshot(value) {
   return value?.version === 1 && Number.isSafeInteger(value.revision) &&

@@ -38,8 +38,12 @@
     .mood-picker summary{cursor:pointer}
     .mood-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(39px,1fr));gap:4px;margin-top:8px}
     .mood-choice{min-height:37px;padding:3px;font-size:1.2rem;border-radius:8px}
-    .mood-choice[aria-pressed="true"]{background:#b28a3c5e;border-color:#e0bf7f}
-    .mood-selected{min-height:2.1em;font-size:1.08rem;letter-spacing:.13em}
+    .mood-selected{display:flex;align-items:center;min-height:2.1em;gap:5px;flex-wrap:wrap}
+    .mood-slot{padding:4px 8px;border-radius:9px}
+    .mood-slot span{color:var(--muted);margin-inline-start:4px;font-size:.8rem}
+    #summary-confirm{text-align:left;width:min(480px,calc(100% - 25px))}
+    #summary-confirm .buttons{justify-content:flex-end}
+    .recap-compare{overflow-wrap:anywhere;white-space:pre-wrap;background:#132922;padding:9px;border-radius:9px;margin:5px 0 12px}
     .summary-count{font-variant-numeric:tabular-nums;color:var(--muted);white-space:nowrap}
     .summary-count.over-limit,.summary-result.error{color:#ffbfac}
     .summary-result{min-height:1.2em;margin:6px 0 0;color:#edd39f;font-size:.84rem}
@@ -80,10 +84,14 @@
       <textarea id="public-summary" rows="2" aria-describedby="public-summary-date summary-count" placeholder="写一句想公开分享的近况"></textarea>
       <details class="mood-picker" id="mood-options" open>
         <summary>手选心情表情 · 最多 3 个</summary>
+        <p class="sub">同一个表情可以点多次。点下方已选的表情可移除一个。</p>
         <div id="mood-grid" class="mood-grid" role="group" aria-label="选择心情表情"></div>
       </details>
       <div class="actions">
-        <span id="mood-selected" class="mood-selected" aria-live="polite">还没选择表情</span>
+        <div>
+          <span class="sub" id="mood-count" aria-live="polite"></span>
+          <div id="mood-selected" class="mood-selected"></div>
+        </div>
         <button id="mood-clear" type="button" hidden>清空表情</button>
       </div>
       <div class="buttons" id="summary-publish-actions">
@@ -130,6 +138,20 @@
     </section>
   </div>
 </main>
+<dialog id="summary-confirm" aria-labelledby="replace-summary-title">
+  <form method="dialog">
+    <h2 id="replace-summary-title"></h2>
+    <p class="sub" id="replace-summary-date"></p>
+    <strong>已发布</strong>
+    <p class="recap-compare" id="replace-summary-old"></p>
+    <strong id="replace-summary-new-label">本次修改</strong>
+    <p class="recap-compare" id="replace-summary-new"></p>
+    <div class="buttons">
+      <button id="replace-summary-cancel" value="cancel" autofocus>取消</button>
+      <button id="replace-summary-accept" class="primary" value="confirm"></button>
+    </div>
+  </form>
+</dialog>
 <dialog id="gift-dialog" aria-labelledby="gift-title">
   <h2 id="gift-title">系统馈赠</h2><div id="gift-token" class="reward-token" aria-hidden="true">封</div>
   <p id="gift-message"></p>
@@ -191,7 +213,14 @@ const translations = {
   "写一句想公开分享的近况": "Write a short update to share publicly",
   "手选心情表情 · 最多 3 个": "Choose up to 3 mood emojis",
   "选择心情表情": "Choose mood emojis",
-  "还没选择表情": "No emojis selected",
+  "同一个表情可以点多次。点下方已选的表情可移除一个。": "You can pick the same emoji more than once. Select a picked emoji to remove one copy.",
+  "已发布": "Published",
+  "本次修改": "This edit",
+  "取消": "Cancel",
+  "覆盖已发布的总结和心情？": "Replace the published recap and mood?",
+  "确认覆盖": "Replace",
+  "确认撤下": "Unpublish",
+  "请确认是否覆盖当天已公开的总结和表情。": "Confirm before replacing the published recap and mood for this date.",
   "清空表情": "Clear emojis",
   "发布总结与心情": "Publish recap and mood",
   "撤下公开总结": "Unpublish recap",
@@ -390,7 +419,7 @@ function run(action, reportError = message => notice(message, true)) {
     event?.preventDefault();
     if (busy) return;
     busy = true;
-    const disabled = [...document.querySelectorAll("button:not(:disabled)")];
+    const disabled = [...document.querySelectorAll("button:not(:disabled):not(#summary-confirm button)")];
     disabled.forEach(button => { button.disabled = true; });
     try { await action(); } catch (error) { reportError(errorText(error)); }
     finally {
@@ -454,7 +483,7 @@ function showJournal() {
 
 function setPublicEditor(date, inReview) {
   editorDate = date;
-  const published = state?.entries.find(entry => entry.date === date && entry.kind === "public_summary");
+  const published = inReview ? review.publicSummary : state?.entries.find(entry => entry.date === date && entry.kind === "public_summary");
   const draft = publicSummaryDrafts.get(date);
   $("public-summary").value = draft?.text ?? published?.notes ?? "";
   selectedMoods = [...(draft?.emojis ?? published?.emojis ?? [])];
@@ -480,19 +509,38 @@ function renderMoodChoices() {
     button.textContent = mood;
     button.title = t(description);
     button.setAttribute("aria-label", t(description));
-    const picked = selectedMoods.includes(mood);
-    button.setAttribute("aria-pressed", String(picked));
-    button.disabled = !picked && selectedMoods.length >= 3;
+    button.disabled = selectedMoods.length >= 3;
     button.addEventListener("click", () => {
-      if (busy) return;
-      selectedMoods = picked ? selectedMoods.filter(value => value !== mood) : [...selectedMoods, mood];
+      if (busy || selectedMoods.length >= 3) return;
+      selectedMoods.push(mood);
       keepSummaryDraft();
       renderMoodChoices();
-      [...$("mood-grid").children].find(node => node.textContent === mood)?.focus();
+      if (selectedMoods.length === 3) $("mood-selected").lastElementChild?.focus();
+      else [...$("mood-grid").children].find(node => node.textContent === mood)?.focus();
     });
     return button;
   }));
-  $("mood-selected").textContent = selectedMoods.length ? selectedMoods.join(" ") : t("还没选择表情");
+  $("mood-count").textContent = t(`已选 ${selectedMoods.length} / 3`, `Selected ${selectedMoods.length} / 3`);
+  $("mood-selected").replaceChildren(...selectedMoods.map((mood, index) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "mood-slot";
+    button.textContent = mood;
+    const remove = document.createElement("span");
+    remove.textContent = "×";
+    remove.setAttribute("aria-hidden", "true");
+    button.append(remove);
+    button.setAttribute("aria-label", t(`移除第 ${index + 1} 个表情 ${mood}`, `Remove emoji ${index + 1}: ${mood}`));
+    button.addEventListener("click", () => {
+      if (busy) return;
+      selectedMoods.splice(index, 1);
+      keepSummaryDraft();
+      renderMoodChoices();
+      ($("mood-selected").children[index] ?? $("mood-selected").lastElementChild ??
+        [...$("mood-grid").children].find(node => node.textContent === mood))?.focus();
+    });
+    return button;
+  }));
   $("mood-clear").hidden = !selectedMoods.length;
   updatePublicSummaryControls();
 }
@@ -511,11 +559,39 @@ function reportSummary(message, error = false) {
   $("summary-result").classList.toggle("error", error);
 }
 
-async function writePublicSummary({ text, emojis }) {
+function changedPublicSummary(published, draft) {
+  return published && (published.notes !== draft.text ||
+    JSON.stringify(published.emojis ?? []) !== JSON.stringify(draft.emojis));
+}
+
+function confirmPublicChange(date, published, draft) {
+  const dialog = $("summary-confirm");
+  const remove = !draft.text && !draft.emojis.length;
+  $("replace-summary-title").textContent =
+    t(remove ? "撤下这一天的公开总结和表情？" : "覆盖已发布的总结和心情？");
+  $("replace-summary-date").textContent = date;
+  $("replace-summary-old").textContent = [published.notes, (published.emojis ?? []).join(" ")].filter(Boolean).join("\n");
+  $("replace-summary-new-label").hidden = remove;
+  $("replace-summary-new").hidden = remove;
+  $("replace-summary-new").textContent = [draft.text, draft.emojis.join(" ")].filter(Boolean).join("\n");
+  $("replace-summary-accept").textContent = t(remove ? "确认撤下" : "确认覆盖");
+  dialog.returnValue = "";
+  return new Promise(resolve => {
+    dialog.addEventListener("close", () => resolve(dialog.returnValue === "confirm"), { once: true });
+    dialog.showModal();
+  });
+}
+
+async function writePublicSummary(draft) {
+  const { text, emojis } = draft;
   if (!state || !editorDate) return;
   const date = editorDate;
   if (!$("view-date").validity.valid) throw Error("请选择有效的日期。");
-  const data = await call("savePublicSummary", date, text, state.book.revision, emojis);
+  const revision = state.book.revision;
+  const published = state.entries.find(entry => entry.date === date && entry.kind === "public_summary");
+  const overwrite = Boolean(changedPublicSummary(published, draft));
+  if (overwrite && !(await confirmPublicChange(date, published, draft))) return;
+  const data = await call("savePublicSummary", date, text, revision, emojis, overwrite);
   publicSummaryDrafts.delete(date);
   show(data);
   reportSummary(data.synced ? (text || emojis.length ? t("总结和心情已公开。") : t("公开总结和心情已撤下。")) :
@@ -574,7 +650,9 @@ function renderReview(data, keepChoices = false) {
     box.type = "checkbox";
     box.value = scope.key;
     box.checked = marked.has(scope.key);
-    label.append(box, " " + t("用本批替换这组"));
+    label.append(box, " " + (kind === "public_summary"
+      ? t("用备份覆盖已发布的总结和心情", "Replace the published recap and mood with the backup")
+      : t("用本批替换这组")));
     details.append(summary, label, line(t("原有：") + scope.old.join(t("、", ", "))));
     return details;
   }));
@@ -622,6 +700,10 @@ $("save").onclick = run(async () => {
   const before = review.revision;
   const date = confirmed;
   const publicDraft = $("include-public-draft").checked ? currentPublicDraft() : null;
+  if (publicDraft && changedPublicSummary(review.publicSummary, publicDraft)) {
+    if (!(await confirmPublicChange(date, review.publicSummary, publicDraft))) return;
+    publicDraft.confirmOverwrite = true;
+  }
   const data = await call("save", $("text").value, date, before, scope, $("allow-other").checked,
     $("allow-public-summaries").checked, publicDraft);
   if (publicDraft) publicSummaryDrafts.delete(date);
@@ -685,7 +767,7 @@ $("publish-summary").onclick = run(async () => {
   if (draft.text || draft.emojis.length) await writePublicSummary(draft);
 }, message => reportSummary(message, true));
 $("remove-summary").onclick = run(async () => {
-  if (window.confirm(t("撤下这一天的公开总结和表情？"))) await writePublicSummary({ text: "", emojis: [] });
+  await writePublicSummary({ text: "", emojis: [] });
 }, message => reportSummary(message, true));
 $("backup").onclick = run(() => {
   const file = new Blob([JSON.stringify({version:1,entries:state.book.entries,progress:state.book.progress}, null,2)],{type:"application/json"});
